@@ -28,8 +28,10 @@ USAGE
 OUTPUT
   Markdown (default): kappa, % agreement, interpretation, per-rater metrics vs
   reference (if given), and the disagreement list. --json for machine output.
-  Exit 0 always (this is a measurement, not a gate) unless --min-kappa is set,
-  in which case exit 1 if kappa < the floor (e.g. fail a run with poor agreement).
+  Exit 0 (this is a measurement, not a gate) unless --min-kappa is set, in which
+  case exit 1 if kappa is below the floor. If every label is the same, kappa is
+  undefined; full agreement passes, with a note on stderr.
+  Exit 2 if any record lacks a label: an unscreened record is not an agreement.
 """
 from __future__ import annotations
 import argparse, csv, json, math, sys
@@ -139,6 +141,11 @@ def main() -> int:
 
     rows = load(args.infile)
     pairs = [(norm(r.get(args.a)), norm(r.get(args.b))) for r in rows]
+    missing = [r.get(args.id, i) for i, (r, p) in enumerate(zip(rows, pairs)) if not all(p)]
+    if missing or not rows:
+        sys.stderr.write(f"[kappa] {len(missing)} of {len(rows)} records have a missing label "
+                         f"(first: {', '.join(map(str, missing[:20]))}); screen them first\n" if rows else "[kappa] no records\n")
+        return 2
     kappa, po, _ = cohens_kappa(pairs)
     disagreements = [r.get(args.id, i) for i, r in enumerate(rows) if norm(r.get(args.a)) != norm(r.get(args.b))]
 
@@ -181,8 +188,11 @@ def main() -> int:
             print("\n## Disagreements (adjudicate these)\n")
             print(", ".join(str(d) for d in disagreements[:50]) + (" …" if len(disagreements) > 50 else ""))
 
-    if args.min_kappa is not None and kappa == kappa and kappa < args.min_kappa:
-        return 1
+    if args.min_kappa is not None:
+        if kappa != kappa:
+            sys.stderr.write("[kappa] undefined: every label is the same, so agreement beyond chance cannot be shown\n")
+        elif kappa < args.min_kappa:
+            return 1
     return 0
 
 

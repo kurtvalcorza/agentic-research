@@ -5,7 +5,8 @@ resolve_citation.py — external citation verification backend for the verify-so
 Resolves DOIs (or title+author+year) against free bibliographic APIs and reports
 existence + retraction status. Standard-library only (urllib) — no pip install,
 no API key. OpenAlex is primary (clean `is_retracted` boolean); CrossRef is the
-fallback and the title->DOI reverse-lookup source.
+fallback, and is also asked for corrections, concerns and retractions of every
+DOI (`updated-by`), because OpenAlex only carries a retraction flag.
 
 This is the no-scite-MCP backend. When the scite MCP is available, prefer it
 (it adds Smart-Citation fidelity signals); this script covers existence +
@@ -22,21 +23,41 @@ USAGE
   # JSON output (default is a markdown table):
   python resolve_citation.py --json 10.1038/s41586-020-2649-2
 
-  # Be a polite API citizen (recommended): set a contact email
-  python resolve_citation.py --mailto you@example.com 10.xxxx/yyyy
+  # Check that a DOI is the work the draft cites (one DOI plus any of these):
+  python resolve_citation.py 10.1038/s41586-020-2649-2 --title "Array programming with NumPy" --author Harris --year 2020
+
+STATUS
+  VERIFIED    resolves, and matches the title/author/year given (if any)
+  FLAGGED     resolves, but has a correction or concern, or is itself a notice
+  RETRACTED   a retraction is on record
+  UNVERIFIED  no record, or the record is a different work
+  ERROR       a request failed, so nothing was learned: run it again
+
+  No contact address is sent. --mailto adds one, only if its owner agreed.
 
 EXIT CODE
-  0 if all resolved and none retracted; 1 if any UNVERIFIED or RETRACTED
+  0 if all resolved and none retracted; 1 if any UNVERIFIED, RETRACTED or ERROR
   (so it can act as a shell-level gate).
 """
 from __future__ import annotations
-import argparse, json, sys, time, urllib.parse, urllib.request
+import argparse, json, re, sys, time, unicodedata, urllib.error, urllib.parse, urllib.request
+from difflib import SequenceMatcher
 
-UA_BASE = "verify-sources/1.0 (agentic-research; mailto:{})"
+TITLE_MATCH = 0.85
+
+
+def user_agent(mailto: str) -> str:
+    return "verify-sources/1.1" + (f" (mailto:{mailto})" if mailto else "")
+
+
+def _url(base: str, mailto: str, **params) -> str:
+    if mailto:
+        params["mailto"] = mailto
+    return base + ("?" + urllib.parse.urlencode(params) if params else "")
 
 
 def _get(url: str, mailto: str, timeout: int = 20):
-    req = urllib.request.Request(url, headers={"User-Agent": UA_BASE.format(mailto or "anonymous@example.com")})
+    req = urllib.request.Request(url, headers={"User-Agent": user_agent(mailto)})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read().decode("utf-8")), None
@@ -47,7 +68,36 @@ def _get(url: str, mailto: str, timeout: int = 20):
 
 
 def _openalex_authors(work) -> list[str]:
-    return [a.get("author", {}).get("display_name", "") for a in (work.get("authorships") or [])][:5]
+    return [a.get("author", {}).get("display_name") or "" for a in (work.get("authorships") or [])]
+
+
+def _fold(s) -> str:
+    s = unicodedata.normalize("NFKD", re.sub(r"<[^>]+>", " ", s or ""))
+    s = "".join(c for c in s if not unicodedata.combining(c)).lower()
+    return re.sub(r"[^\w]+", " ", re.sub(r"^\s*retracted( article)?:", " ", s)).strip()
+
+
+def same_title(cited: str, found: str) -> bool:
+    """True if the titles match, allowing one of them to leave out the subtitle."""
+    a, b = _fold(cited), _fold(found)
+    if not a or not b:
+        return False
+    if SequenceMatcher(None, a, b).ratio() >= TITLE_MATCH:
+        return True
+    heads = {_fold(re.split(r"[:?]", t or "", maxsplit=1)[0]) for t in (cited, found)}
+    return any(len(h.split()) >= 3 and h in (a, b) and a.startswith(h) and b.startswith(h) for h in heads)
+
+
+def mismatch(rec: dict, title: str, author: str, year) -> str:
+    """Say how the resolved record differs from the citation; empty if it does not."""
+    why = []
+    if title and not same_title(title, rec["resolved_title"]):
+        why.append("title")
+    if author and _fold(author) not in _fold(" ".join(rec["authors"])):
+        why.append("author")
+    if year and rec["year"] and abs(int(rec["year"]) - int(year)) > 1:
+        why.append("year")
+    return ", ".join(why)
 
 
 def _clean_doi(doi: str) -> str:
@@ -60,76 +110,96 @@ def _clean_doi(doi: str) -> str:
     return doi
 
 
-def resolve_doi(doi: str, mailto: str) -> dict:
+def _crossref(doi: str, mailto: str):
+    data, err = _get(_url(f"https://api.crossref.org/works/{urllib.parse.quote(doi)}", mailto), mailto)
+    return (data or {}).get("message"), err
+
+
+def _apply_updates(out: dict, message: dict) -> None:
+    """Crossref: `updated-by` lists notices about this work; `update-to` means this DOI is itself a notice."""
+    about = [((u.get("type") or "").lower(), u.get("DOI", "")) for u in message.get("updated-by") or []]
+    retraction = [d for t, d in about if t in ("retraction", "withdrawal", "removal")]
+    if retraction:
+        out.update(status="RETRACTED", is_retracted=True, retraction_source=f"crossref:updated-by:{retraction[0]}")
+    elif message.get("update-to") and out["status"] == "VERIFIED":
+        kind = (message["update-to"][0].get("type") or "update").lower()
+        out.update(status="FLAGGED", note=f"this DOI is a {kind} notice for {message['update-to'][0].get('DOI', '')}, not the work itself")
+    elif about and out["status"] == "VERIFIED":
+        out.update(status="FLAGGED", note="; ".join(f"{t}: {d}" for t, d in about))
+
+
+def resolve_doi(doi: str, mailto: str, title: str = "", author: str = "", year=None) -> dict:
     doi = _clean_doi(doi)
     out = {"doi": doi, "status": "UNVERIFIED", "resolved_title": None, "authors": [],
            "year": None, "journal": None, "is_retracted": False, "retraction_source": None, "backend": None, "note": ""}
 
-    # --- Primary: OpenAlex (free, has is_retracted) ---
-    data, err = _get(f"https://api.openalex.org/works/doi:{urllib.parse.quote(doi)}?mailto={urllib.parse.quote(mailto or '')}", mailto)
+    data, err = _get(_url(f"https://api.openalex.org/works/doi:{urllib.parse.quote(doi)}", mailto), mailto)
+    message, err2 = _crossref(doi, mailto)
     if data:
         out["backend"] = "openalex"
         out["resolved_title"] = data.get("title")
         out["authors"] = _openalex_authors(data)
         out["year"] = data.get("publication_year")
-        loc = (data.get("primary_location") or {}).get("source") or {}
-        out["journal"] = loc.get("display_name")
+        out["journal"] = ((data.get("primary_location") or {}).get("source") or {}).get("display_name")
         out["is_retracted"] = bool(data.get("is_retracted"))
         out["status"] = "RETRACTED" if out["is_retracted"] else "VERIFIED"
         if out["is_retracted"]:
             out["retraction_source"] = "openalex:is_retracted"
-        return out
-
-    # --- Fallback: CrossRef ---
-    data, err2 = _get(f"https://api.crossref.org/works/{urllib.parse.quote(doi)}?mailto={urllib.parse.quote(mailto or '')}", mailto)
-    if data and data.get("message"):
-        m = data["message"]
+        if not message:
+            out["note"] = f"corrections and concerns not checked (crossref: {err2})"
+    elif message:
         out["backend"] = "crossref"
-        out["resolved_title"] = (m.get("title") or [None])[0]
-        out["authors"] = [f"{a.get('given','')} {a.get('family','')}".strip() for a in (m.get("author") or [])][:5]
-        dp = (((m.get("published") or m.get("published-print") or m.get("published-online") or {}).get("date-parts")) or [[None]])
+        out["resolved_title"] = (message.get("title") or [None])[0]
+        out["authors"] = [f"{a.get('given', '')} {a.get('family', '')}".strip() for a in message.get("author") or []]
+        dp = (message.get("published") or message.get("published-print") or message.get("published-online") or {}).get("date-parts")
         out["year"] = dp[0][0] if dp and dp[0] else None
-        out["journal"] = (m.get("container-title") or [None])[0]
-        updates = m.get("update-to") or []
-        retr = [u for u in updates if (u.get("type") or "").lower() == "retraction"]
-        out["is_retracted"] = bool(retr)
-        out["status"] = "RETRACTED" if retr else "VERIFIED"
-        if retr:
-            out["retraction_source"] = f"crossref:update-to:{retr[0].get('DOI','')}"
+        out["journal"] = (message.get("container-title") or [None])[0]
+        out["status"] = "VERIFIED"
+    else:
+        missing = all("404" in str(e) for e in (err, err2))
+        out["status"] = "UNVERIFIED" if missing else "ERROR"
+        out["note"] = ("unresolved" if missing else "could not check, run again") + f" (openalex: {err}; crossref: {err2})"
         return out
 
-    out["note"] = f"unresolved (openalex: {err}; crossref: {err2})"
+    if message:
+        _apply_updates(out, message)
+    why = mismatch(out, title, author, year)
+    if why and out["status"] != "RETRACTED":
+        out.update(status="UNVERIFIED", note=f"DOI resolves to a different work ({why} do not match the citation)")
     return out
 
 
 def reverse_lookup(title: str, author: str, year, mailto: str) -> dict:
-    q = urllib.parse.quote(title)
-    data, err = _get(f"https://api.openalex.org/works?search={q}&per_page=5&mailto={urllib.parse.quote(mailto or '')}", mailto)
-    if data and data.get("results"):
-        for w in data["results"]:
-            wy = w.get("publication_year")
-            wa = " ".join(_openalex_authors(w)).lower()
-            if (not year or (wy and abs(int(wy) - int(year)) <= 1)) and (not author or author.lower() in wa):
-                doi = _clean_doi(w.get("doi") or "")
-                if doi:
-                    res = resolve_doi(doi, mailto)
-                    res["note"] = "matched via title reverse-lookup"
-                    return res
-        return {"doi": None, "status": "UNVERIFIED", "resolved_title": title, "authors": [], "year": year,
-                "journal": None, "is_retracted": False, "retraction_source": None, "backend": "openalex",
-                "note": "title found candidates but none matched author/year — review manually"}
-    return {"doi": None, "status": "UNVERIFIED", "resolved_title": title, "authors": [], "year": year,
-            "journal": None, "is_retracted": False, "retraction_source": None, "backend": "openalex",
-            "note": f"no record for title ({err}) — likely fabricated, investigate"}
+    out = {"doi": None, "status": "UNVERIFIED", "resolved_title": title, "authors": [], "year": year,
+           "journal": None, "is_retracted": False, "retraction_source": None, "backend": "openalex", "note": ""}
+    data, err = _get(_url("https://api.openalex.org/works", mailto, search=title, per_page=5), mailto)
+    if data is None:
+        out.update(status="ERROR", note=f"could not check, run again (openalex: {err})")
+        return out
+    results = data.get("results") or []
+    for w in results:
+        rec = {"resolved_title": w.get("title"), "authors": _openalex_authors(w), "year": w.get("publication_year")}
+        doi = _clean_doi(w.get("doi") or "")
+        if doi and not mismatch(rec, title, author, year):
+            res = resolve_doi(doi, mailto)
+            res["note"] = "; ".join(n for n in ("matched via title reverse-lookup", res["note"]) if n)
+            return res
+    if results:
+        w = results[0]
+        out["note"] = (f"no matching record; nearest is \"{(w.get('title') or '')[:80]}\" "
+                       f"({w.get('publication_year')}, {w.get('doi') or 'no DOI'}): review manually")
+    else:
+        out["note"] = "no record for this title: likely fabricated, investigate"
+    return out
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Resolve citations against OpenAlex/CrossRef and report retraction status.")
     ap.add_argument("dois", nargs="*", help="DOIs to resolve (or pipe one per line on stdin)")
-    ap.add_argument("--title", help="reverse-lookup by title")
-    ap.add_argument("--author", default="", help="author surname to disambiguate a title lookup")
-    ap.add_argument("--year", default="", help="publication year to disambiguate a title lookup")
-    ap.add_argument("--mailto", default="", help="contact email for the API polite pool (recommended)")
+    ap.add_argument("--title", help="look a work up by title; with one DOI, the title that DOI should have")
+    ap.add_argument("--author", default="", help="author surname the record must have")
+    ap.add_argument("--year", default="", help="publication year the record must have (within 1)")
+    ap.add_argument("--mailto", default="", help="contact email to send with requests (optional; only if its owner agreed)")
     ap.add_argument("--json", action="store_true", help="emit JSON instead of a markdown table")
     args = ap.parse_args()
 
@@ -141,15 +211,20 @@ def main() -> int:
         pass
 
     results = []
-    if args.title:
-        results.append(reverse_lookup(args.title, args.author, args.year or None, args.mailto))
     dois = list(args.dois)
-    if not dois and not sys.stdin.isatty():
+    expect = (args.title or "", args.author, args.year or None)
+    if len(dois) > 1 and any(expect):
+        ap.error("--title/--author/--year describe one work: give one DOI with them")
+    if not dois and args.title:
+        results.append(reverse_lookup(*expect, args.mailto))
+    elif not dois and not sys.stdin.isatty():
         dois += [ln.strip() for ln in sys.stdin if ln.strip()]
     for i, doi in enumerate(dois):
         if i:
             time.sleep(0.3)  # be polite
-        results.append(resolve_doi(doi, args.mailto))
+        results.append(resolve_doi(doi, args.mailto, *expect))
+    if not results:
+        ap.error("nothing to check: give DOIs, --title, or DOIs on stdin")
 
     if args.json:
         print(json.dumps(results, indent=2))
@@ -157,12 +232,12 @@ def main() -> int:
         print("| Status | DOI | Resolved title | Authors | Year | Note |")
         print("|:---|:---|:---|:---|:---|:---|")
         for r in results:
-            icon = {"VERIFIED": "✅", "RETRACTED": "⛔", "UNVERIFIED": "⚠️"}.get(r["status"], "?")
+            icon = {"VERIFIED": "✅", "RETRACTED": "⛔", "UNVERIFIED": "⚠️", "FLAGGED": "🚩", "ERROR": "❔"}.get(r["status"], "?")
             auths = ", ".join(r["authors"][:2]) + ("…" if len(r["authors"]) > 2 else "")
             title = (r["resolved_title"] or "")[:60]
             print(f"| {icon} {r['status']} | {r['doi'] or '—'} | {title} | {auths} | {r['year'] or ''} | {r['retraction_source'] or r['note']} |")
 
-    bad = [r for r in results if r["status"] in ("UNVERIFIED", "RETRACTED")]
+    bad = [r for r in results if r["status"] in ("UNVERIFIED", "RETRACTED", "ERROR")]
     return 1 if bad else 0
 
 

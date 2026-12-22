@@ -183,6 +183,51 @@ class TestSearch(unittest.TestCase):
         self.assertIn("filter", seen["url"])
 
 
+class TestCompleteness(unittest.TestCase):
+    """A partial search must not look like a complete one in the PRISMA-S log."""
+
+    def run_cli(self, opener, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(so.urllib.request, "urlopen", opener), \
+                mock.patch.object(so.time, "sleep", lambda s: None), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = so.main(list(argv))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_truncation_reports_the_total(self):
+        page = {"results": [work(i) for i in range(1, 6)], "meta": {"count": 412, "next_cursor": None}}
+        code, _, err = self.run_cli(pages(page), "search", "--query", "q", "--max", "3")
+        self.assertEqual(code, 0)
+        self.assertIn("412", err)
+        self.assertIn("TRUNCATED", err)
+
+    def test_failed_page_exits_nonzero(self):
+        page = {"results": [work(1)], "meta": {"count": 9, "next_cursor": "x"}}
+        code, out, err = self.run_cli(pages(page, OSError("reset")), "search", "--query", "q")
+        self.assertEqual(code, 1)
+        self.assertIn("Study 1", out)
+        self.assertIn("INCOMPLETE", err)
+
+    def test_each_snowball_direction_gets_its_own_limit(self):
+        seed = work(0, referenced_works=[f"https://openalex.org/W{i}" for i in range(1, 6)],
+                    cited_by_api_url="https://api.openalex.org/works?filter=cites:W0")
+
+        def _open(req, timeout=None):
+            url = req.full_url
+            if "cites" in url:
+                body = {"results": [work(i) for i in range(20, 25)], "meta": {"count": 5, "next_cursor": None}}
+            else:
+                body = seed if "doi:" in url else work(int(url.rsplit("/W", 1)[1]))
+            return FakeResponse(json.dumps(body).encode("utf-8"))
+
+        code, out, _ = self.run_cli(_open, "snowball", "--seeds", "10.1/0", "--max", "3")
+        self.assertEqual(code, 0)
+        self.assertEqual((out.count("backward<-"), out.count("forward->")), (3, 3))
+
+    def test_no_contact_address_unless_given(self):
+        self.assertNotIn("@", so.user_agent(""))
+
+
 class TestEmit(unittest.TestCase):
     def test_jsonl_one_record_per_line(self):
         out = io.StringIO()

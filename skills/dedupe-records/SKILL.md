@@ -19,7 +19,7 @@ Cross-database searching and snowballing produce heavy duplication: the same pap
 `scripts/dedupe_records.py` applies three steps in order:
 
 1. **Exact DOI** match (normalized — case, `https://doi.org/` prefix stripped).
-2. **Fuzzy title** match: normalized-title similarity ≥ threshold (default 0.92) **AND** year within ±1 **AND** shared first-author surname (the author/year guard prevents same-title-different-paper collisions).
+2. **Fuzzy title** match: normalized-title similarity ≥ threshold (default 0.92) **AND** year within ±1 **AND** shared first-author surname **AND** the same numbers in both titles (so "Part I" / "Part II" and yearly editions stay separate; the guards prevent same-title-different-paper collisions).
 3. **Preprint ↔ published reconciliation**: when a duplicate group contains both a preprint (arXiv/bioRxiv/SSRN/preprint DOI or type) and a published record, the **published** record is kept as canonical; among remaining candidates, prefer one with a DOI, then the most-cited.
 
 Each surviving record keeps a `duplicate_of` list of the dropped ids, so the merge is auditable.
@@ -40,7 +40,7 @@ Tune `--threshold` (0–1) only with care: lower catches more near-duplicates bu
 
 - `corpus/deduped.jsonl` — the unique record set (input to `screen-literature`).
 - `corpus/dedup-report.md` — identified / duplicates-removed / after-dedup counts.
-- The three counts feed `prisma-flow` (identification → records after duplicates removed).
+- For `prisma-flow`, use the per-arm counts in the report: `duplicates_removed` is the **databases** arm only, and snowball records that no database found are the *citation searching* count of the other-methods arm. Each kept record carries `prisma_arm`.
 
 ## Boundaries
 

@@ -10,8 +10,9 @@ a stepwise method (after Bramer et al.):
 
   1. Exact DOI match (normalized).
   2. Fuzzy title match: normalized-title similarity >= threshold AND year within
-     +/-1 AND a shared first-author surname (guards against same-title-different-
-     paper collisions).
+     +/-1 AND a shared first-author surname AND the same numbers in both titles
+     (guards against same-title-different-paper collisions, "Part I" / "Part II"
+     and yearly editions).
   3. Preprint <-> published reconciliation: when a duplicate group contains both
      a preprint (arXiv/biorxiv/ssrn/preprint DOI or type) and a published record,
      keep the published one as canonical.
@@ -22,18 +23,23 @@ Output: deduped JSONL on stdout (canonical record per group, with a
         `duplicate_of` list of the dropped ids) + a summary report on stderr,
         OR a markdown report with --report.
 
-The "records identified", "duplicates removed", and "records after dedup" counts
-printed here are the inputs to the PRISMA 2020 flow diagram.
+Counts are split by PRISMA 2020 arm. Records carrying a `snowball` field came from
+citation searching ("other methods"); all others came from databases. A snowball
+record already found by a database counts as a database record, so only new
+snowball records enter the other-methods arm. Each output record says which arm it
+belongs to in `prisma_arm`.
 
 USAGE
   cat corpus.jsonl | python dedupe_records.py > deduped.jsonl
   python dedupe_records.py corpus.jsonl --threshold 0.92 --report
 """
 from __future__ import annotations
-import argparse, json, re, sys
+import argparse, json, re, sys, unicodedata
 from difflib import SequenceMatcher
 
-PREPRINT_HINTS = ("arxiv", "biorxiv", "medrxiv", "ssrn", "preprint", "10.48550", "10.1101")
+PREPRINT_HINTS = ("arxiv", "biorxiv", "medrxiv", "ssrn", "preprint", "10.48550")
+BIORXIV_DOI = re.compile(r"^10\.1101/\d")       # journals such as Genome Research use 10.1101/<letters>
+NUMBER = re.compile(r"^(\d+|[ivx]+)$")          # digits or a small Roman numeral
 
 
 def norm_doi(doi) -> str:
@@ -45,17 +51,28 @@ def norm_doi(doi) -> str:
 def norm_title(t) -> str:
     if not t:
         return ""
-    t = str(t).lower()
-    t = re.sub(r"<[^>]+>", " ", t)          # strip any markup
-    t = re.sub(r"[^a-z0-9 ]+", " ", t)      # punctuation -> space
+    t = unicodedata.normalize("NFKD", re.sub(r"<[^>]+>", " ", str(t)))   # strip any markup
+    t = "".join(c for c in t if not unicodedata.combining(c)).lower()
+    t = re.sub(r"[^\w ]+", " ", t)          # punctuation -> space
     return re.sub(r"\s+", " ", t).strip()
 
 
-def first_surname(authors) -> str:
-    if not authors:
-        return ""
-    a = authors[0] if isinstance(authors, list) else str(authors)
-    return (a.strip().split()[-1] if a.strip() else "").lower()
+def surnames(authors) -> set[str]:
+    """Possible first-author surnames: "Maria Santos", "Santos, Maria" and "Santos M" all give santos."""
+    a = (authors[0] if isinstance(authors, list) else str(authors)) if authors else ""
+    if "," in a:
+        return {norm_title(a.split(",")[0])} - {""}
+    parts = a.split()
+    if not parts:
+        return set()
+    names = {parts[-1]}
+    if len(parts) > 1 and re.fullmatch(r"(?:[A-Z]\.?-?){1,3}", parts[-1]):
+        names = {" ".join(parts[:-1]), parts[-1]}
+    return {norm_title(n) for n in names} - {""}
+
+
+def numbers(title: str) -> list[str]:
+    return sorted(w for w in title.split() if NUMBER.match(w))
 
 
 def _year(v):
@@ -70,7 +87,7 @@ def is_preprint(rec) -> bool:
     doi = norm_doi(rec.get("doi"))
     typ = (rec.get("type") or "").lower()
     venue = (rec.get("venue") or "").lower()
-    return any(h in doi for h in PREPRINT_HINTS) or "preprint" in typ or any(h in venue for h in PREPRINT_HINTS)
+    return bool(BIORXIV_DOI.match(doi)) or any(h in doi for h in PREPRINT_HINTS) or "preprint" in typ or any(h in venue for h in PREPRINT_HINTS)
 
 
 def rec_id(rec) -> str:
@@ -89,17 +106,17 @@ def dedupe(records: list[dict], threshold: float) -> tuple[list[dict], dict]:
             groups[doi_index[d]].append(rec)
             placed = True
         if not placed:
-            nt, yr, sn = norm_title(rec.get("title")), rec.get("year"), first_surname(rec.get("authors"))
+            nt, yr, sn = norm_title(rec.get("title")), rec.get("year"), surnames(rec.get("authors"))
             # 2. fuzzy title + year + author guard (scan existing groups' canonical record)
             for gi, g in enumerate(groups):
                 c = g[0]
-                cnt, cyr, csn = norm_title(c.get("title")), c.get("year"), first_surname(c.get("authors"))
+                cnt, cyr, csn = norm_title(c.get("title")), c.get("year"), surnames(c.get("authors"))
                 if not nt or not cnt:
                     continue
                 yi, cyi = _year(yr), _year(cyr)
                 year_ok = (yi is None or cyi is None) or abs(yi - cyi) <= 1
-                author_ok = (not sn or not csn) or sn == csn
-                if year_ok and author_ok and SequenceMatcher(None, nt, cnt).ratio() >= threshold:
+                author_ok = not sn or not csn or bool(sn & csn)
+                if year_ok and author_ok and numbers(nt) == numbers(cnt) and SequenceMatcher(None, nt, cnt).ratio() >= threshold:
                     g.append(rec)
                     placed = True
                     break
@@ -111,9 +128,23 @@ def dedupe(records: list[dict], threshold: float) -> tuple[list[dict], dict]:
             doi_index[d] = gi
 
     canon, dup_removed = [], 0
+    arms = dict.fromkeys(("databases_identified", "databases_duplicates_removed", "databases_after_dedup",
+                          "snowball_identified", "snowball_already_in_databases", "snowball_duplicates_removed", "snowball_new"), 0)
     for g in groups:
+        snow = sum(1 for r in g if r.get("snowball"))
+        db = len(g) - snow
+        arms["databases_identified"] += db
+        arms["snowball_identified"] += snow
+        if db:
+            arms["databases_after_dedup"] += 1
+            arms["databases_duplicates_removed"] += db - 1
+            arms["snowball_already_in_databases"] += snow
+        else:
+            arms["snowball_new"] += 1
+            arms["snowball_duplicates_removed"] += snow - 1
+        arm = "databases" if db else "other"
         if len(g) == 1:
-            canon.append(g[0])
+            canon.append({**g[0], "prisma_arm": arm})
             continue
         # 3. preprint<->published reconciliation: prefer a published record
         published = [r for r in g if not is_preprint(r)]
@@ -123,11 +154,12 @@ def dedupe(records: list[dict], threshold: float) -> tuple[list[dict], dict]:
         dup_ids = [rec_id(r) for r in g if r is not winner]   # against the ORIGINAL winner, before copy
         winner = dict(winner)
         winner["duplicate_of"] = dup_ids
+        winner["prisma_arm"] = arm
         canon.append(winner)
         dup_removed += len(g) - 1
 
     report = {"identified": len(records), "duplicates_removed": dup_removed,
-              "after_dedup": len(canon), "groups_merged": sum(1 for g in groups if len(g) > 1)}
+              "after_dedup": len(canon), "groups_merged": sum(1 for g in groups if len(g) > 1), **arms}
     return canon, report
 
 
@@ -159,7 +191,14 @@ def main() -> int:
         print(f"- Records identified (pre-dedup): **{rep['identified']}**")
         print(f"- Duplicate records removed: **{rep['duplicates_removed']}** ({rep['groups_merged']} groups merged)")
         print(f"- Records after deduplication: **{rep['after_dedup']}**\n")
-        print("> These three numbers feed the PRISMA 2020 flow diagram (identification → records after duplicates removed).")
+        print("## For the PRISMA 2020 flow (counts.json)\n")
+        print("| Arm | Identified | Removed | Left |\n|:--|--:|--:|--:|")
+        print(f"| Databases and registers | {rep['databases_identified']} | {rep['databases_duplicates_removed']} | {rep['databases_after_dedup']} |")
+        gone = rep["snowball_already_in_databases"] + rep["snowball_duplicates_removed"]
+        print(f"| Citation searching (snowball) | {rep['snowball_identified']} | {gone} | {rep['snowball_new']} |\n")
+        print(f"- `duplicates_removed`: **{rep['databases_duplicates_removed']}** (databases arm only)")
+        print(f"- `identified_other` → `citation searching`: **{rep['snowball_new']}** new records. Of the {gone} removed, "
+              f"{rep['snowball_already_in_databases']} were already found by a database; note this in the search log.")
     else:
         for r in canon:
             print(json.dumps(r, ensure_ascii=False))

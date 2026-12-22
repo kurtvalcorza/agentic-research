@@ -31,7 +31,7 @@ LLM-assisted writing fabricates or corrupts citations at rates reported from ~14
 This skill calls **external bibliographic services through a swappable backend** — it does not hardcode one provider, so it works for any agent. Use whichever is available, in this preference order:
 
 1. **scite MCP** (`mcp__scite__search_literature`) — *preferred*. Pass `dois: [...]` (no `term`) to resolve metadata; the response includes `retraction_notices`, `tally` (supporting/contrasting/mentioning Smart Citations), and a `RETRACTED:` title prefix. One call covers existence + integrity + a fidelity signal. Filters `has_retraction`/`has_correction`/`has_concern` also exist.
-2. **CrossRef REST API** (`https://api.crossref.org/works/{doi}`) — free, no key. Resolves DOI → title/authors/year/container; `update-to` with `type: retraction` flags retractions. Use via a `command-exec` HTTP call (curl/Python `requests`).
+2. **CrossRef REST API** (`https://api.crossref.org/works/{doi}`) — free, no key. Resolves DOI → title/authors/year/container; `updated-by` with `type: retraction` flags a retracted work (`update-to` appears on the notice, not on the retracted work). Use via a `command-exec` HTTP call (curl/Python `requests`).
 3. **OpenAlex API** (`https://api.openalex.org/works/doi:{doi}`) — free, no key. Metadata + `is_retracted` boolean. Good fallback and good for title→DOI reverse lookup when a citation has no DOI.
 4. **Last resort** (no DOI, no API): `web-fetch` the title + authors and confirm a matching record exists on a publisher/Google Scholar page. Mark such citations **UNVERIFIED (manual)** — never silently pass them.
 
@@ -55,7 +55,7 @@ Read the target draft. Extract every in-text citation and its bibliography entry
 
 ### Step 2 — Resolve each citation (existence + integrity)
 For each citation, call the available backend:
-- With a DOI → resolve directly.
+- With a DOI → resolve it **with the cited title, author and year**, so a real DOI for a different paper is caught: `python scripts/resolve_citation.py <doi> --title "…" --author <surname> --year <year>`.
 - Without a DOI → reverse-lookup by title + first author + year (OpenAlex/scite title search), then proceed with the resolved DOI. If no confident match, mark **UNVERIFIED**.
 - Record: resolved title, authors, year, journal; whether they **match** the draft's citation (flag author/year/title drift); and any **retraction / correction / concern**.
 
@@ -80,7 +80,7 @@ Write `verification/source-verification.md` (or alongside the draft). One row pe
 Summarize: counts per status, and an **overall gate result**.
 
 ### Step 5 — Gate
-- **PASS** only if: zero RETRACTED, zero UNVERIFIED, and zero un-reviewed MISMATCH.
+- **PASS** only if: zero RETRACTED, zero UNVERIFIED, zero ERROR, and zero un-reviewed MISMATCH. **ERROR** means a request failed and nothing was learned: run it again. List every FLAGGED citation (correction, concern, or a notice cited as if it were the work) for the author.
 - **FAIL** otherwise. Present the failures grouped by severity (retracted/fabricated first). Do not soften: a single fabricated or retracted citation can invalidate a review.
 - Gate is reportable but **not silently overridable** — if the user chooses to proceed with known issues, that decision must be logged (see `ai-research-provenance` steering).
 

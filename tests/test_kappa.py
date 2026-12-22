@@ -192,19 +192,12 @@ class TestCli(unittest.TestCase):
 
 
 class TestMinKappaGateOnUndefinedKappa(unittest.TestCase):
-    """PRE-EXISTING BEHAVIOUR — documented here rather than silently changed.
-
-    `--min-kappa` skips the comparison when kappa is NaN (`kappa == kappa` is a
-    NaN guard). NaN arises in two very different situations:
+    """Kappa is NaN in two very different situations:
 
       1. Both raters used a single shared label — perfect agreement, no variance.
          Passing is defensible.
-      2. The input was EMPTY — nothing was screened at all. Passing is a
-         fail-open hole in a gating script, which constitution Principle IV
-         forbids.
-
-    These tests pin current behaviour so the second case is visible and can be
-    raised as its own change rather than folded into this feature's diff.
+      2. The input was EMPTY — nothing was screened at all. Passing was a
+         fail-open hole, which constitution Principle IV forbids; it now exits 2.
     """
 
     def run_file(self, text, *args):
@@ -225,11 +218,16 @@ class TestMinKappaGateOnUndefinedKappa(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("n/a", out)   # kappa renders as n/a, never a literal 'nan'
 
-    def test_empty_input_currently_passes_the_gate(self):
-        """⚠️ Fail-open: nothing screened, yet --min-kappa reports success."""
-        code, out, _ = self.run_file("", "--min-kappa", "0.60")
-        self.assertEqual(code, 0, "behaviour changed — update the finding in tasks.md T060")
-        self.assertIn("**0**", out)
+    def test_empty_input_fails_closed(self):
+        code, _, err = self.run_file("", "--min-kappa", "0.60")
+        self.assertEqual(code, 2)
+        self.assertIn("no records", err)
+
+    def test_missing_labels_are_not_agreement(self):
+        rows = '{"id": "a", "rater_a": "INCLUDE", "rater_b": "INCLUDE"}\n{"id": "b"}\n'
+        code, _, err = self.run_file(rows, "--min-kappa", "0.60")
+        self.assertEqual(code, 2)
+        self.assertIn("missing label", err)
 
 
 if __name__ == "__main__":
