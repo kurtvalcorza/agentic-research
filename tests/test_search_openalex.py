@@ -136,27 +136,35 @@ class TestSearch(unittest.TestCase):
         self.assertEqual(len(got), 2)
         self.assertEqual(got[0]["title"], "Study 1")
 
-    def test_paginates_via_cursor(self):
-        p1 = {"results": [work(1)], "meta": {"next_cursor": "CUR2"}}
-        p2 = {"results": [work(2)], "meta": {"next_cursor": None}}
-        with mock.patch.object(so.urllib.request, "urlopen", pages(p1, p2)):
+    def test_paginates(self):
+        """By page number: cursor paging needs an API key, so page 2 came back as HTTP 401."""
+        urls = []
+        serve = pages(*({"results": [work(i)], "meta": {"count": 2}} for i in (1, 2)))
+
+        def _open(req, timeout=None):
+            urls.append(req.full_url)
+            return serve(req)
+
+        with mock.patch.object(so.urllib.request, "urlopen", _open):
             got = so.search(self.args())
         self.assertEqual(len(got), 2)
+        self.assertIn("&page=2", urls[1])
+        self.assertNotIn("cursor", "".join(urls))
 
     def test_deduplicates_repeated_ids_across_pages(self):
         """The same work returned twice must be identified once, or the PRISMA
         identification count is inflated before dedupe-records ever runs."""
-        p1 = {"results": [work(1)], "meta": {"next_cursor": "CUR2"}}
-        p2 = {"results": [work(1)], "meta": {"next_cursor": None}}
+        p1 = {"results": [work(1), work(2)], "meta": {"count": 5}}
+        p2 = {"results": [work(1), work(3)], "meta": {"count": 5}}
         with mock.patch.object(so.urllib.request, "urlopen", pages(p1, p2)):
-            got = so.search(self.args())
-        self.assertEqual(len(got), 1)
+            got = so.search(self.args(max=3))
+        self.assertEqual([r["title"] for r in got], ["Study 1", "Study 2", "Study 3"])
 
     def test_max_caps_results(self):
         payload = {"results": [work(i) for i in range(10)], "meta": {"next_cursor": None}}
         with mock.patch.object(so.urllib.request, "urlopen", pages(payload)):
             got = so.search(self.args(max=4))
-        self.assertLessEqual(len(got), 4)
+        self.assertEqual(len(got), 4)
 
     def test_empty_result_set(self):
         payload = {"results": [], "meta": {"next_cursor": None}}
@@ -195,14 +203,29 @@ class TestCompleteness(unittest.TestCase):
         return code, out.getvalue(), err.getvalue()
 
     def test_truncation_reports_the_total(self):
-        page = {"results": [work(i) for i in range(1, 6)], "meta": {"count": 412, "next_cursor": None}}
-        code, _, err = self.run_cli(pages(page), "search", "--query", "q", "--max", "3")
+        page = {"results": [work(i) for i in range(1, 6)], "meta": {"count": 412}}
+        code, out, err = self.run_cli(pages(page), "search", "--query", "q", "--max", "3")
         self.assertEqual(code, 0)
-        self.assertIn("412", err)
-        self.assertIn("TRUNCATED", err)
+        self.assertEqual(len(out.splitlines()), 3)
+        self.assertIn("fetched 3 of 412 TRUNCATED", err)
+
+    def test_a_search_that_stops_early_or_repeats_itself_is_incomplete(self):
+        for second in ([], [work(1), work(2)]):
+            with self.subTest(second=len(second)):
+                served = [{"results": r, "meta": {"count": 500}} for r in ([work(1), work(2)], second)]
+                code, _, err = self.run_cli(pages(*served), "search", "--query", "q")
+                self.assertEqual(code, 1)
+                self.assertIn("served 2", err)
+                self.assertNotIn("TRUNCATED", err)
+
+    def test_max_must_be_positive(self):
+        for argv in (("search", "--query", "q"), ("snowball", "--seeds", "10.1/0")):
+            with self.subTest(cmd=argv[0]), self.assertRaises(SystemExit) as caught:
+                self.run_cli(pages(), *argv, "--max", "-1")
+            self.assertEqual(caught.exception.code, 2)
 
     def test_failed_page_exits_nonzero(self):
-        page = {"results": [work(1)], "meta": {"count": 9, "next_cursor": "x"}}
+        page = {"results": [work(1)], "meta": {"count": 9}}
         code, out, err = self.run_cli(pages(page, OSError("reset")), "search", "--query", "q")
         self.assertEqual(code, 1)
         self.assertIn("Study 1", out)
@@ -215,7 +238,7 @@ class TestCompleteness(unittest.TestCase):
         def _open(req, timeout=None):
             url = req.full_url
             if "cites" in url:
-                body = {"results": [work(i) for i in range(20, 25)], "meta": {"count": 5, "next_cursor": None}}
+                body = {"results": [work(i) for i in range(20, 25)], "meta": {"count": 5}}
             else:
                 body = seed if "doi:" in url else work(int(url.rsplit("/W", 1)[1]))
             return FakeResponse(json.dumps(body).encode("utf-8"))

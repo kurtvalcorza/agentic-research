@@ -223,6 +223,21 @@ class TestMinKappaGateOnUndefinedKappa(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("no records", err)
 
+    def test_labels_that_are_not_decisions_fail_the_gate(self):
+        """Two screeners that both wrote ERROR did not agree on anything."""
+        rows = "".join(json.dumps({"id": f"{x}{i}", "rater_a": x, "rater_b": x}) + "\n"
+                       for x in ("INCLUDE", "ERROR") for i in range(5))
+        code, _, err = self.run_file(rows, "--min-kappa", "0.60")
+        self.assertEqual(code, 2)
+        self.assertIn("ERROR", err)
+        self.assertEqual(self.run_file(rows)[0], 0, "without the gate it only measures")
+        self.assertEqual(self.run_file(rows, "--min-kappa", "0.60", "--labels", "include,error")[0], 0)
+
+    def test_malformed_lines_fail_the_gate(self):
+        code, _, err = self.run_file('{"id": "a", "rater_a": "INCLUDE", "rater_b": "INCLUDE"}\n{oops\n', "--min-kappa", "0.60")
+        self.assertEqual(code, 2)
+        self.assertIn("1 malformed", err)
+
     def test_missing_labels_are_not_agreement(self):
         rows = '{"id": "a", "rater_a": "INCLUDE", "rater_b": "INCLUDE"}\n{"id": "b"}\n'
         code, _, err = self.run_file(rows, "--min-kappa", "0.60")

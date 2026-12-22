@@ -44,6 +44,8 @@ import argparse, json, re, sys, time, unicodedata, urllib.error, urllib.parse, u
 from difflib import SequenceMatcher
 
 TITLE_MATCH = 0.85
+SUBTITLE = re.compile(r"[:?：？]|\.\s|\s[-–—]+\s|—")
+UNSPACED = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]")     # Japanese and Chinese: no spaces to count words by
 
 
 def user_agent(mailto: str) -> str:
@@ -78,14 +80,42 @@ def _fold(s) -> str:
 
 
 def same_title(cited: str, found: str) -> bool:
-    """True if the titles match, allowing one of them to leave out the subtitle."""
+    """True if the titles match, allowing one of them to leave out the subtitle.
+
+    A main title under three words ("Deep learning") is shared by many works, so it is not enough.
+    """
     a, b = _fold(cited), _fold(found)
     if not a or not b:
         return False
     if SequenceMatcher(None, a, b).ratio() >= TITLE_MATCH:
         return True
-    heads = {_fold(re.split(r"[:?]", t or "", maxsplit=1)[0]) for t in (cited, found)}
-    return any(len(h.split()) >= 3 and h in (a, b) and a.startswith(h) and b.startswith(h) for h in heads)
+    if a != _fold(SUBTITLE.split(found, maxsplit=1)[0]) and b != _fold(SUBTITLE.split(cited, maxsplit=1)[0]):
+        return False
+    short = min(a, b, key=len)
+    return len(short.split()) >= 3 or (len(short) >= 6 and bool(UNSPACED.search(short)))
+
+
+def same_author(cited: str, names: list[str]) -> bool:
+    """True if one listed author has the cited surname, as whole words.
+
+    Accepts "Hawking", "Hawking, S.", "S. Hawking", "Hawking S" and "Stephen Hawking".
+    """
+    cited = re.sub(r"\bet al\b.*", "", cited, flags=re.I).strip()
+    words = cited.split(",")[0].split() if "," in cited else cited.split()
+    if len(words) > 1 and re.fullmatch(r"(?:[A-Z]\.?-?){1,3}", words[-1]):
+        words = words[:-1]                                   # "Hawking SW"
+    words = _fold(" ".join(words)).split()
+    words = [w for w in words if not re.fullmatch("[a-z]", w)] or words
+    for name in names:
+        have = _fold(name).split()
+        if words and words[-1] in have and all(w in have or w[0] in have for w in words[:-1]):
+            return True
+    return False
+
+
+def _year(v):
+    m = re.match(r"\s*(\d{4})", str(v))                      # "2020a" is 2020
+    return int(m[1]) if m else None
 
 
 def mismatch(rec: dict, title: str, author: str, year) -> str:
@@ -93,9 +123,9 @@ def mismatch(rec: dict, title: str, author: str, year) -> str:
     why = []
     if title and not same_title(title, rec["resolved_title"]):
         why.append("title")
-    if author and _fold(author) not in _fold(" ".join(rec["authors"])):
+    if author and not same_author(author, rec["authors"]):
         why.append("author")
-    if year and rec["year"] and abs(int(rec["year"]) - int(year)) > 1:
+    if year and rec["year"] and (_year(year) is None or abs(int(rec["year"]) - _year(year)) > 1):
         why.append("year")
     return ", ".join(why)
 
@@ -132,6 +162,9 @@ def resolve_doi(doi: str, mailto: str, title: str = "", author: str = "", year=N
     doi = _clean_doi(doi)
     out = {"doi": doi, "status": "UNVERIFIED", "resolved_title": None, "authors": [],
            "year": None, "journal": None, "is_retracted": False, "retraction_source": None, "backend": None, "note": ""}
+    if not doi:
+        out["note"] = "empty DOI"
+        return out
 
     data, err = _get(_url(f"https://api.openalex.org/works/doi:{urllib.parse.quote(doi)}", mailto), mailto)
     message, err2 = _crossref(doi, mailto)
@@ -145,8 +178,10 @@ def resolve_doi(doi: str, mailto: str, title: str = "", author: str = "", year=N
         out["status"] = "RETRACTED" if out["is_retracted"] else "VERIFIED"
         if out["is_retracted"]:
             out["retraction_source"] = "openalex:is_retracted"
-        if not message:
+        if not message:                                     # 404: not a Crossref DOI (DataCite, for example)
             out["note"] = f"corrections and concerns not checked (crossref: {err2})"
+            if "404" not in str(err2) and not out["is_retracted"]:
+                out.update(status="ERROR", note=f"could not check for a retraction, run again (crossref: {err2})")
     elif message:
         out["backend"] = "crossref"
         out["resolved_title"] = (message.get("title") or [None])[0]
@@ -181,7 +216,7 @@ def reverse_lookup(title: str, author: str, year, mailto: str) -> dict:
         rec = {"resolved_title": w.get("title"), "authors": _openalex_authors(w), "year": w.get("publication_year")}
         doi = _clean_doi(w.get("doi") or "")
         if doi and not mismatch(rec, title, author, year):
-            res = resolve_doi(doi, mailto)
+            res = resolve_doi(doi, mailto, title, author, year)
             res["note"] = "; ".join(n for n in ("matched via title reverse-lookup", res["note"]) if n)
             return res
     if results:

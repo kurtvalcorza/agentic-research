@@ -32,13 +32,17 @@ OUTPUT
   case exit 1 if kappa is below the floor. If every label is the same, kappa is
   undefined; full agreement passes, with a note on stderr.
   Exit 2 if any record lacks a label: an unscreened record is not an agreement.
+  With --min-kappa, also exit 2 on a malformed line or a label outside --labels
+  (two screeners that both wrote ERROR did not agree on anything). For ratings
+  other than screening, name them: --labels LOW,HIGH,UNCLEAR.
 """
 from __future__ import annotations
 import argparse, csv, json, math, sys
 
 
 def load(path: str):
-    rows = []
+    """Return (rows, number of malformed lines skipped)."""
+    rows, bad = [], 0
     if path and path.lower().endswith(".csv"):
         with open(path, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
@@ -51,8 +55,9 @@ def load(path: str):
             try:
                 rows.append(json.loads(ln))
             except json.JSONDecodeError as e:
+                bad += 1
                 sys.stderr.write(f"[kappa] skipping malformed line {n}: {e}\n")
-    return rows
+    return rows, bad
 
 
 def norm(label) -> str:
@@ -136,15 +141,20 @@ def main() -> int:
     ap.add_argument("--ref", default="reference"); ap.add_argument("--id", default="id")
     ap.add_argument("--uncertain-include", action="store_true", help="count UNCERTAIN as INCLUDE for MCC")
     ap.add_argument("--min-kappa", type=float, default=None, help="exit 1 if kappa below this floor")
+    ap.add_argument("--labels", default="INCLUDE,EXCLUDE,UNCERTAIN", help="labels --min-kappa accepts, comma-separated")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
-    rows = load(args.infile)
+    rows, malformed = load(args.infile)
     pairs = [(norm(r.get(args.a)), norm(r.get(args.b))) for r in rows]
     missing = [r.get(args.id, i) for i, (r, p) in enumerate(zip(rows, pairs)) if not all(p)]
     if missing or not rows:
         sys.stderr.write(f"[kappa] {len(missing)} of {len(rows)} records have a missing label "
                          f"(first: {', '.join(map(str, missing[:20]))}); screen them first\n" if rows else "[kappa] no records\n")
+        return 2
+    unknown = {x for p in pairs for x in p} - {norm(x) for x in args.labels.split(",")}
+    if args.min_kappa is not None and (malformed or unknown):
+        sys.stderr.write(f"[kappa] cannot gate: {malformed} malformed lines; labels not in --labels: {', '.join(sorted(unknown)) or 'none'}\n")
         return 2
     kappa, po, _ = cohens_kappa(pairs)
     disagreements = [r.get(args.id, i) for i, r in enumerate(rows) if norm(r.get(args.a)) != norm(r.get(args.b))]

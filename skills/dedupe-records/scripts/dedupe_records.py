@@ -39,7 +39,7 @@ from difflib import SequenceMatcher
 
 PREPRINT_HINTS = ("arxiv", "biorxiv", "medrxiv", "ssrn", "preprint", "10.48550")
 BIORXIV_DOI = re.compile(r"^10\.1101/\d")       # journals such as Genome Research use 10.1101/<letters>
-NUMBER = re.compile(r"^(\d+|[ivx]+)$")          # digits or a small Roman numeral
+ROMAN = {r: n for n, r in enumerate("i ii iii iv v vi vii viii ix x xi xii xiii xiv xv xvi xvii xviii xix xx".split(), 1)}
 
 
 def norm_doi(doi) -> str:
@@ -65,14 +65,13 @@ def surnames(authors) -> set[str]:
     parts = a.split()
     if not parts:
         return set()
-    names = {parts[-1]}
-    if len(parts) > 1 and re.fullmatch(r"(?:[A-Z]\.?-?){1,3}", parts[-1]):
-        names = {" ".join(parts[:-1]), parts[-1]}
-    return {norm_title(n) for n in names} - {""}
+    initials_last = len(parts) > 1 and re.fullmatch(r"(?:[A-Z]\.?-?){1,3}", parts[-1])
+    return {norm_title(" ".join(parts[:-1]) if initials_last else parts[-1])} - {""}
 
 
-def numbers(title: str) -> list[str]:
-    return sorted(w for w in title.split() if NUMBER.match(w))
+def numbers(title: str) -> list[int]:
+    """Every number in a normalized title: "covid19" gives 19, "h5n1" gives 1 and 5, "part ii" gives 2."""
+    return sorted([int(d) for d in re.findall(r"\d+", title)] + [ROMAN[w] for w in title.split() if w in ROMAN])
 
 
 def _year(v):

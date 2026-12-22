@@ -6,7 +6,7 @@ acquire-corpus skill. Standard library only (urllib), no API key.
 OpenAlex (https://openalex.org, ~250M works, free) is the baseline corpus-
 building backend. This script does three jobs:
 
-  search    Query OpenAlex with filters; paginate via cursor; emit records.
+  search    Query OpenAlex with filters; page through; emit records.
   snowball  From seed DOIs, pull backward (referenced_works) and/or forward
             (cited_by) neighbours — citation chaining.
   reconstruct-abstract  (internal) rebuild an abstract from the inverted index.
@@ -31,10 +31,12 @@ USAGE
 NOTES
   - No contact address is sent. --mailto adds one, only if its owner agreed.
   - Without a key OpenAlex allows a limited number of requests a day; a search
-    page costs far more of it than a single-record lookup.
+    page costs far more of it than a single-record lookup. It serves the first
+    10,000 results of a query; split a larger search, for example by year.
   - stderr gives the total hits and the number fetched. TRUNCATED means --max cut
-    the results; INCOMPLETE (exit 1) means a request failed. Neither is a full
-    search: raise --max or run again before logging the count.
+    the results; INCOMPLETE (exit 1) means a request failed or OpenAlex stopped
+    early. Neither is a full search: raise --max or run again before logging
+    the count. A work repeated across result pages is fetched once.
   - The search string is a natural-language query; OpenAlex ranks by relevance.
     For a documented Boolean strategy, run several searches and record each in
     the PRISMA-S log (the acquire-corpus skill handles that).
@@ -89,34 +91,39 @@ def to_record(w: dict) -> dict:
 
 
 def _collect(url: str, params: dict, limit: int, mailto: str):
-    """Follow the cursor up to `limit` works. Returns (works, total hits, error)."""
-    params = {**params, "per_page": "200", "cursor": "*"}
+    """Page through up to `limit` different works. Returns (works, total hits, error)."""
+    params = {**params, "per_page": "200", "page": 0}         # cursor paging needs an API key
     if mailto:
         params["mailto"] = mailto
-    works, total = [], None
+    works, total, served, err = {}, None, 0, None
     while len(works) < limit:
+        params["page"] += 1
         data, err = _get(f"{url}{'&' if '?' in url else '?'}{urllib.parse.urlencode(params)}", mailto)
         if data is None:
-            return works, total, err
+            break
         meta = data.get("meta") or {}
         total = meta.get("count", total)
-        works += data.get("results") or []
-        if not data.get("results") or not meta.get("next_cursor"):
+        results = data.get("results") or []
+        served, had = served + len(results), len(works)
+        for w in results:
+            works.setdefault(w.get("id") or w.get("doi"), w)
+        if len(works) == had or (served >= total if total is not None else len(results) < 200):
             break
-        params["cursor"] = meta["next_cursor"]
         time.sleep(0.25)
-    return works[:limit], total, None
+    if not err and len(works) < min(limit, total or 0):
+        err = f"OpenAlex listed {total} works but served {len(works)}"
+    return list(works.values())[:limit], total, err
 
 
-def _note(label: str, got: int, total, err) -> bool:
+def _note(label: str, got: int, total, err, limit: int) -> bool:
     """Report one query on stderr; True if it completed."""
-    flag = f" INCOMPLETE: {err}" if err else (" TRUNCATED by --max" if total and total > got else "")
+    flag = f" INCOMPLETE: {err}" if err else (" TRUNCATED by --max" if total and total > got >= limit else "")
     sys.stderr.write(f"{label} -> fetched {got} of {'unknown' if total is None else total}{flag}\n")
     return not err
 
 
 def search(args) -> list[dict]:
-    """Sets args.incomplete if a request failed. A work repeated across result pages counts once."""
+    """Sets args.incomplete if the results are not all there."""
     filters = []
     if args.from_date:
         filters.append(f"from_publication_date:{args.from_date}")
@@ -130,11 +137,8 @@ def search(args) -> list[dict]:
     if filters:
         params["filter"] = ",".join(filters)
     works, total, err = _collect(BASE, params, args.max, args.mailto)
-    args.incomplete = not _note(f"[search] '{args.query}' (date={args.run_date})", len(works), total, err)
-    unique = {}
-    for w in works:
-        unique.setdefault(w.get("doi") or w.get("id"), w)
-    return [to_record(w) for w in unique.values()]
+    args.incomplete = not _note(f"[search] '{args.query}' (date={args.run_date})", len(works), total, err, args.max)
+    return [to_record(w) for w in works]
 
 
 def snowball(args) -> list[dict]:
@@ -151,7 +155,7 @@ def snowball(args) -> list[dict]:
         seed = seed.strip().replace("https://doi.org/", "")
         data, err = _get(f"{BASE}/doi:{urllib.parse.quote(seed)}{q}", args.mailto)
         if not data:
-            ok = _note(f"[snowball] seed {seed}", 0, None, err) and ok
+            ok = _note(f"[snowball] seed {seed}", 0, None, err, args.max) and ok
             continue
         if args.direction in ("backward", "both"):
             refs = data.get("referenced_works") or []
@@ -164,12 +168,12 @@ def snowball(args) -> list[dict]:
                     failed += 1
                 time.sleep(0.2)
             got = min(len(refs), args.max) - failed
-            ok = _note(f"[snowball] backward {seed}", got, len(refs), f"{failed} references failed" if failed else None) and ok
+            ok = _note(f"[snowball] backward {seed}", got, len(refs), f"{failed} references failed" if failed else None, args.max) and ok
         if args.direction in ("forward", "both") and data.get("cited_by_api_url"):
             works, total, err = _collect(data["cited_by_api_url"], {}, args.max, args.mailto)
             for w in works:
                 add(w, f"forward->{seed}")
-            ok = _note(f"[snowball] forward {seed}", len(works), total, err) and ok
+            ok = _note(f"[snowball] forward {seed}", len(works), total, err, args.max) and ok
     sys.stderr.write(f"[snowball] {len(args.seeds)} seed(s), dir={args.direction} -> {len(out)} records\n")
     args.incomplete = not ok
     return out
@@ -191,6 +195,12 @@ def emit(records: list[dict], as_md: bool):
             print(json.dumps(r, ensure_ascii=False))
 
 
+def positive(v: str) -> int:
+    if int(v) < 1:
+        raise argparse.ArgumentTypeError("must be 1 or more")
+    return int(v)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Keyless OpenAlex search + snowball for acquire-corpus.")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -201,7 +211,7 @@ def main(argv=None) -> int:
     s.add_argument("--to", dest="to_date", default="")
     s.add_argument("--type", default="", help="OpenAlex work type, e.g. article")
     s.add_argument("--lang", default="", help="ISO language, e.g. en")
-    s.add_argument("--max", type=int, default=200)
+    s.add_argument("--max", type=positive, default=200)
     s.add_argument("--mailto", default="")
     s.add_argument("--run-date", dest="run_date", default="", help="date this search was run (for the PRISMA-S log)")
     s.add_argument("--md", action="store_true")
@@ -209,7 +219,7 @@ def main(argv=None) -> int:
     n = sub.add_parser("snowball")
     n.add_argument("--seeds", nargs="+", required=True, help="seed DOIs")
     n.add_argument("--direction", choices=["backward", "forward", "both"], default="both")
-    n.add_argument("--max", type=int, default=100, help="limit for each direction of each seed")
+    n.add_argument("--max", type=positive, default=100, help="limit for each direction of each seed")
     n.add_argument("--mailto", default="")
     n.add_argument("--md", action="store_true")
 

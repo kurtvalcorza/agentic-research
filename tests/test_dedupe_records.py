@@ -38,7 +38,7 @@ class TestNormalisation(unittest.TestCase):
     def test_first_author_surname_in_each_format(self):
         for name in ("Ada Lovelace", "Lovelace, Ada", "Lovelace A", "Lovelace AK"):
             with self.subTest(name=name):
-                self.assertIn("lovelace", dd.surnames([name, "Bob"]))
+                self.assertEqual(dd.surnames([name, "Bob"]), {"lovelace"})
         self.assertEqual(dd.surnames([]), set())
 
     def test_accents_are_folded(self):
@@ -118,6 +118,18 @@ class TestFuzzyTitle(unittest.TestCase):
         for a, b in ((" Part I", " Part II"), (" 2023", " 2024")):
             with self.subTest(a=a, b=b):
                 self.assertEqual(len(dd.dedupe([rec(title=base + a), rec(title=base + b)], T)[0]), 2)
+
+    def test_shared_initials_are_not_a_shared_surname(self):
+        canon, _ = dd.dedupe([rec(title="Systematic review of interventions", authors=["Smith A"]),
+                              rec(title="Systematic review of interventions", authors=["Jones A"])], T)
+        self.assertEqual(len(canon), 2)
+
+    def test_numbers_inside_words_and_roman_numerals(self):
+        for a, b, left in (("Mental health during the COVID-19 pandemic", "Mental health during the COVID19 pandemic", 1),
+                           ("Management of Type II diabetes in adults", "Management of Type 2 diabetes in adults", 1),
+                           ("Effectiveness of H1N1 vaccination in adults", "Effectiveness of H5N1 vaccination in adults", 2)):
+            with self.subTest(a=a, b=b):
+                self.assertEqual(len(dd.dedupe([rec(title=a), rec(title=b)], T)[0]), left)
 
     def test_missing_metadata_does_not_block_a_merge(self):
         """An absent year or author is unknown, not a mismatch."""
