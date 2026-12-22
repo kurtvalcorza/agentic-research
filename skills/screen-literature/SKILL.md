@@ -55,7 +55,8 @@ Single-pass (Step 3 above) remains the **quick default**. For systematic reviews
    ```
    python scripts/kappa.py dual-screen.jsonl
    # CSV with custom columns: python scripts/kappa.py dual-screen.csv --a rater_a --b rater_b --ref reference
-   # Gate a run: python scripts/kappa.py dual-screen.jsonl --min-kappa 0.60   (exit 1 if below)
+   # Gate a run: python scripts/kappa.py dual-screen.jsonl --min-kappa 0.60   (exit 1 if below; exit 2 on a malformed line or an unknown label)
+   # Gate other ratings: add --labels LOW,HIGH,UNCLEAR (default INCLUDE,EXCLUDE,UNCERTAIN)
    ```
    It reports **Cohen's kappa** (chance-corrected — raw % agreement is inflated by the include/exclude class imbalance), observed agreement, and the **disagreement list** (the record ids a third reviewer/human must resolve).
 3. **Adjudicate disagreements.** Route every disagreement to a **third pass** (a tie-breaker model/prompt) or to a **human adjudicator**. The adjudicated decision is the final label for those records; agreed records keep their shared label.

@@ -35,9 +35,14 @@ class TestNormalisation(unittest.TestCase):
     def test_title_strips_markup_and_punctuation(self):
         self.assertEqual(dd.norm_title("<i>Effects</i> of X: a study!"), "effects of x a study")
 
-    def test_first_surname(self):
-        self.assertEqual(dd.first_surname(["Ada Lovelace", "Bob"]), "lovelace")
-        self.assertEqual(dd.first_surname([]), "")
+    def test_first_author_surname_in_each_format(self):
+        for name in ("Ada Lovelace", "Lovelace, Ada", "Lovelace A", "Lovelace AK"):
+            with self.subTest(name=name):
+                self.assertEqual(dd.surnames([name, "Bob"]), {"lovelace"})
+        self.assertEqual(dd.surnames([]), set())
+
+    def test_accents_are_folded(self):
+        self.assertEqual(dd.norm_title("Étude des récifs"), dd.norm_title("Etude des recifs"))
 
     def test_year_parsing_never_raises(self):
         self.assertEqual(dd._year("2024-05-01"), 2024)
@@ -52,6 +57,9 @@ class TestPreprintDetection(unittest.TestCase):
 
     def test_biorxiv_doi(self):
         self.assertTrue(dd.is_preprint({"doi": "10.1101/2024.01.01.123456"}))
+
+    def test_journals_sharing_the_biorxiv_prefix_are_not_preprints(self):
+        self.assertFalse(dd.is_preprint({"doi": "10.1101/gr.123456.120", "venue": "Genome Research"}))
 
     def test_type_field(self):
         self.assertTrue(dd.is_preprint({"type": "posted-content preprint"}))
@@ -104,6 +112,24 @@ class TestFuzzyTitle(unittest.TestCase):
         canon, _ = dd.dedupe([rec(title="Systematic review of interventions", authors=["Ada Smith"]),
                               rec(title="Systematic review of interventions", authors=["Bo Jones"])], T)
         self.assertEqual(len(canon), 2)
+
+    def test_numbered_parts_and_editions_are_different_papers(self):
+        base = "Deep learning for crop yield forecasting in lowland farms"
+        for a, b in ((" Part I", " Part II"), (" 2023", " 2024")):
+            with self.subTest(a=a, b=b):
+                self.assertEqual(len(dd.dedupe([rec(title=base + a), rec(title=base + b)], T)[0]), 2)
+
+    def test_shared_initials_are_not_a_shared_surname(self):
+        canon, _ = dd.dedupe([rec(title="Systematic review of interventions", authors=["Smith A"]),
+                              rec(title="Systematic review of interventions", authors=["Jones A"])], T)
+        self.assertEqual(len(canon), 2)
+
+    def test_numbers_inside_words_and_roman_numerals(self):
+        for a, b, left in (("Mental health during the COVID-19 pandemic", "Mental health during the COVID19 pandemic", 1),
+                           ("Management of Type II diabetes in adults", "Management of Type 2 diabetes in adults", 1),
+                           ("Effectiveness of H1N1 vaccination in adults", "Effectiveness of H5N1 vaccination in adults", 2)):
+            with self.subTest(a=a, b=b):
+                self.assertEqual(len(dd.dedupe([rec(title=a), rec(title=b)], T)[0]), left)
 
     def test_missing_metadata_does_not_block_a_merge(self):
         """An absent year or author is unknown, not a mismatch."""
@@ -170,6 +196,17 @@ class TestReportCounts(unittest.TestCase):
         self.assertEqual(report["identified"] - report["duplicates_removed"],
                          report["after_dedup"])
         self.assertEqual(len(canon), report["after_dedup"])
+
+    def test_counts_are_split_by_prisma_arm(self):
+        """The flow reconciles databases and citation searching separately."""
+        snow = {"snowball": "forward->x"}
+        records = [rec(doi="10.1/a", title="Soil moisture"), rec(doi="10.1/a", title="Soil moisture"),
+                   rec(doi="10.1/b", title="Water quality"), rec(doi="10.1/b", title="Water quality", **snow),
+                   rec(doi="10.1/c", title="Wind erosion", **snow)]
+        canon, r = dd.dedupe(records, T)
+        self.assertEqual((r["databases_identified"], r["databases_duplicates_removed"], r["databases_after_dedup"]), (3, 1, 2))
+        self.assertEqual((r["snowball_identified"], r["snowball_already_in_databases"], r["snowball_new"]), (2, 1, 1))
+        self.assertEqual(sorted(c["prisma_arm"] for c in canon), ["databases", "databases", "other"])
 
     def test_groups_merged_counted(self):
         records = [rec(doi="10.1/a"), rec(doi="10.1/a"),

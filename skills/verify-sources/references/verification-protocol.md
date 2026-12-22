@@ -39,7 +39,7 @@ mcp__scite__search_literature(dois: ["10.1016/S0140-6736(97)11096-0"], limit: 1)
 GET https://api.crossref.org/works/{doi}
 ```
 - Existence: HTTP 200 + `message.title`, `message.author`, `message.published.date-parts` (year), `message.container-title`.
-- Retraction: `message.update-to[]` where `type == "retraction"` (or `"correction"`). Also `message.relation` may carry `is-retracted-by`.
+- Retraction: `message.updated-by[]` where `type == "retraction"` (also `"correction"`, `"expression_of_concern"`). Do not use `message.update-to[]` for this: it appears on the *notice* and points at the work it updates.
 - Title→DOI reverse lookup: `GET https://api.crossref.org/works?query.bibliographic={title}&query.author={author}&rows=3` then match year.
 - Call via `command-exec`: `curl -s "https://api.crossref.org/works/{doi}"` or Python `requests`. Be polite: add a `mailto` param (`?mailto=...`) for the polite pool.
 
@@ -62,6 +62,7 @@ No DOI and no API reachable: `web-fetch` `"{title}" {first-author} {year}` and c
 
 | Resolves? | Metadata matches draft? | Retracted? | Fidelity | Status |
 |:--|:--|:--|:--|:--|
+| Request failed | — | — | — | **ERROR** (not checked: run again) |
 | No | — | — | — | **UNVERIFIED** (likely fabricated) |
 | Yes | No (author/year/title drift) | — | — | **UNVERIFIED** (mis-cited or wrong record) |
 | Yes | Yes | Yes | — | **RETRACTED** |
