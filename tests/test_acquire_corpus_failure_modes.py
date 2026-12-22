@@ -332,7 +332,7 @@ class TestP1KeylessTransportFailureIsRecorded(unittest.TestCase):
                         {"id": "https://openalex.org/W1", "title": "One", "publication_year": 2025},
                         {"id": "https://openalex.org/W2", "title": "Two", "publication_year": 2025},
                     ],
-                    "meta": {"next_cursor": "page2"},
+                    "meta": {"count": 9},
                 }
             raise urllib.error.URLError("reset by peer")
 
@@ -344,6 +344,39 @@ class TestP1KeylessTransportFailureIsRecorded(unittest.TestCase):
         self.assertEqual(entry["returned_count"], 2)
         self.assertTrue(str(entry["failure_reason"]).startswith("keyless-transport-failure:page-2:"))
         self.assertEqual(run_gate(record), [])
+
+    def test_pages_are_asked_for_by_number(self):
+        """OpenAlex wants an API key for cursor paging: without one, page 2 was HTTP 401."""
+        urls = []
+
+        def paged(url, _mailto="", timeout=None):
+            urls.append(url)
+            first = 200 * (len(urls) - 1)
+            return {"results": [{"id": f"https://openalex.org/W{i}", "title": f"T{i}"} for i in range(first, min(first + 200, 428))],
+                    "meta": {"count": 428}}
+
+        record, _log = self.acquire_with(paged, max_results=1000)
+        entry = record["queries"][0]
+        self.assertEqual((entry["outcome"], entry["returned_count"]), ("answered", 428))
+        self.assertEqual([f"&page={n}" in url for n, url in enumerate(urls, 1)], [True, True, True])
+        self.assertNotIn("cursor", "".join(urls))
+
+    def test_source_that_serves_less_than_it_counted_is_incomplete(self):
+        works = [{"id": f"https://openalex.org/W{i}", "title": f"T{i}"} for i in (1, 2)]
+        for second in ([], works):
+            with self.subTest(second=len(second)):
+                pages = iter([works, second])
+                record, _log = self.acquire_with(lambda *_a, **_k: {"results": next(pages), "meta": {"count": 9}})
+                entry = record["queries"][0]
+                self.assertEqual((entry["outcome"], entry["returned_count"]), ("incomplete", 2))
+                self.assertEqual(entry["failure_reason"], "keyless-short-result:served-2-of-9")
+                self.assertEqual(run_gate(record), [])
+
+    def test_reaching_the_limit_is_a_complete_answer(self):
+        works = [{"id": f"https://openalex.org/W{i}", "title": f"T{i}"} for i in range(5)]
+        record, _log = self.acquire_with(lambda *_a, **_k: {"results": works, "meta": {"count": 9}}, max_results=3)
+        entry = record["queries"][0]
+        self.assertEqual((entry["outcome"], entry["returned_count"]), ("answered", 3))
 
     def test_exhausted_source_is_still_a_complete_answer(self):
         record, log = self.acquire_with(lambda *_a, **_k: {"results": [], "meta": {}})
