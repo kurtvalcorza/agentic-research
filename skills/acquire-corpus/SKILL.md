@@ -99,7 +99,7 @@ Cumulative enrichment failure waiting may not exceed 15 seconds per run. Remaini
 
 Metadata completion is under the same bound. Each OpenAlex completion lookup has the same five-second deadline, its failure wait is charged to the same 15-second run budget, the first transport failure opens the `openalex-metadata` circuit for the rest of the run, and repeated lookups for one identifier are served from a cache. Hits skipped by the budget or circuit are written to `enrichment-unresolved.jsonl` with a `metadata-completion-skipped:*` reason; they are never admitted.
 
-The keyless baseline is fail-soft in a different sense: a transport or malformed-response failure stops paging without changing the exit code, but the query is recorded as `incomplete` with its failure reason and partial returned count. `incomplete` is neither `empty` (a genuine zero-result search) nor `answered` (a complete one); re-run those queries before treating acquisition as complete.
+The keyless baseline is fail-soft in a different sense: a transport or malformed-response failure, or a source that serves fewer works than it counted, stops paging without changing the exit code, but the query is recorded as `incomplete` with its failure reason and partial returned count. `incomplete` is neither `empty` (a genuine zero-result search) nor `answered` (a complete one); re-run those queries before treating acquisition as complete. Without an API key OpenAlex serves only the first 10,000 results of a query, so split a larger search, for example by year.
 
 Do not print OpenResearch warnings, errors, installation prompts, or suggestions merely because optional enrichment is absent or unusable. Method-significant degradation is instead recorded in the acquisition artifacts.
 

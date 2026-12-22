@@ -73,7 +73,7 @@ class KeylessSearchResult:
     """Records plus completion state for one keyless OpenAlex search.
 
     ``complete`` is False when paging stopped because of a transport or malformed-
-    response failure rather than because the source was exhausted or the result
+    response failure, or OpenAlex served fewer works than it counted, rather than because the source was exhausted or the result
     limit was reached. ``records`` then holds whatever was accumulated before the
     failure, so a first-page failure is zero records but NOT a zero-result search.
     """
@@ -161,7 +161,7 @@ def keyless_openalex_search(
     if config.language:
         filters.append(f"language:{config.language}")
 
-    params = {"search": query, "per_page": "200", "cursor": "*"}
+    params = {"search": query, "per_page": "200"}  # by page number: cursor paging needs an API key
     if filters:
         params["filter"] = ",".join(filters)
     if config.mailto:
@@ -170,8 +170,10 @@ def keyless_openalex_search(
     http_json = http_json or _http_json
     out: list[dict] = []
     seen = set()
-    pages = 0
+    pages = served = 0
+    total = None
     while len(out) < config.max_results:
+        params["page"] = pages + 1
         url = f"{OPENALEX_BASE}?{urllib.parse.urlencode(params)}"
         page = pages + 1
         try:
@@ -193,24 +195,28 @@ def keyless_openalex_search(
                 out, complete=False, pages_fetched=pages,
                 failure_reason=f"keyless-malformed-response:page-{page}:results-not-array",
             )
-        if not results:
-            break
+        total = (data.get("meta") or {}).get("count", total)
+        served += len(results)
+        had = len(out)
         for work in results:
             if not isinstance(work, dict):
                 continue
             rec = _openalex_record(work)
-            key = rec["doi"] or rec["openalex_id"]
+            key = rec["openalex_id"] or rec["doi"]
             if key in seen:
                 continue
             seen.add(key)
             out.append(rec)
             if len(out) >= config.max_results:
                 break
-        cursor = (data.get("meta") or {}).get("next_cursor")
-        if not cursor:
+        if len(out) == had or (served >= total if total is not None else len(results) < 200):
             break
-        params["cursor"] = cursor
         time.sleep(0.25)
+    if len(out) < min(config.max_results, total or 0):
+        return KeylessSearchResult(
+            out, complete=False, pages_fetched=pages,
+            failure_reason=f"keyless-short-result:served-{len(out)}-of-{total}",
+        )
     return KeylessSearchResult(out, complete=True, pages_fetched=pages)
 
 
