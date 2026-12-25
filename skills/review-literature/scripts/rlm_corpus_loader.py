@@ -43,17 +43,17 @@ def _extract_title(text: str, fallback: str) -> str:
 
 
 _LABEL = re.compile(
-    r"(?P<mark>#{1,6}[ \t]+)?[*_]{0,2}(?P<number>(?-i:[0-9]{1,2}|[IVX]{1,4})[.)][ \t]*)?[*_]{0,2}"
-    r"(?P<word>abstract|a b s t r a c t)(?![^\W_])[*_]{0,2}(?P<rest>.*)",
+    r"(?P<mark>#{1,6}[ \t]+)?(?P<open>[*_]{0,2})(?P<number>(?-i:[0-9]{1,2}|[IVX]{1,4})[.)][ \t]*)?(?P<open2>[*_]{0,2})"
+    r"(?P<kind>(?:paper|article|extended|structured|english|author'?s?'?)[ \t]+)?"
+    r"(?P<word>abstract|a b s t r a c t)(?![^\W_])(?P<close>[*_]{0,2})(?P<rest>.*)",
     re.IGNORECASE,
 )
 _HEADING = re.compile(r"(#{1,6})[ \t]+\S")
 _PAGE = re.compile(
-    r"(?:pp?\.?[ \t]*)?(?:[a-z]?[0-9]+(?:[ \t]*[-\u2013][ \t]*[a-z]?[0-9]+)?|[ivxlc]+(?:[-\u2013][ivxlc]+)?)\.?",
+    r"(?:pp?\.?[ \t]*)?(?:[a-z]?[0-9]+(?:[ \t]*[-\u2013][ \t]*[a-z]?[0-9]+)?|[ivxlc]+(?:[ \t]*[-\u2013][ \t]*[ivxlc]+)?)\.?",
     re.IGNORECASE,
 )
 _NOT_THE_ABSTRACT = ("graphical", "visual", "video")
-_QUALIFIED = re.compile(r"(?:paper|article|extended|structured|english|author'?s?'?) abstract:", re.IGNORECASE)
 _MIN_UNMARKED = 100  # shorter text after "Abstract Xyz" is more likely a title
 
 
@@ -95,22 +95,24 @@ def _extract_abstract(text: str) -> str:
         before, previous = previous, line
         match = _LABEL.match(line)
         if not match:
-            if _QUALIFIED.fullmatch(line):
-                found = _paragraph(lines[i + 1:i + 1000])
-                if found:
-                    return found
             continue
         rest = match.group("rest").strip()
         level = len((match.group("mark") or "").strip())
-        if match.group("word").startswith("abs") and not (level or match.group("number")):
+        kind = match.group("kind")
+        if kind and rest and not rest.startswith(":"):
+            continue  # "Structured abstract" is a label only alone or with a colon
+        if match.group("word").startswith("abs") and not (level or match.group("number") or (kind and rest)):
             continue  # lowercase "abstract" is a word in a sentence
+        before = before if _HEADING.match(before) else before.strip("*_: \t")
         if len(before.split()) <= 2 and before.lower().endswith(_NOT_THE_ABSTRACT) and not _HEADING.match(before):
             continue  # "Graphical" on one line, "Abstract" on the next
-        if re.match(r"\.[ \t]*\.", rest) or _PAGE.fullmatch(rest.lstrip(" \t:.\u2013\u2014-")):
+        if re.match(r"\.[ \t]*\.", rest) or _PAGE.fullmatch(rest.strip(" \t:*_\u2013\u2014-").lstrip(". \t*_")):
             continue  # table of contents: dots or only a page number
         # A dot or hyphen needs a space after it: "Abstract-State Machines" is not a label
-        if not rest or re.match(r"[:\u2013\u2014]|[.-][*_]{0,2}(?:[ \t]|$)", rest):
-            rest = re.sub(r"^[:.\u2013\u2014-](?:[*_]{1,2}(?=[ \t]|$))?[ \t]*", "", rest)
+        opened = "" if match.group("close") else match.group("open") or match.group("open2")
+        bold_ends = bool(opened) and rest[1:].startswith(opened)
+        if not rest or re.match(r"[:\u2013\u2014]|[.-](?:[ \t]|$)", rest) or (bold_ends and rest[0] in ".-"):
+            rest = rest[1 + len(opened) if bold_ends else 1:].lstrip()
             below = lines[i + 1:i + 1000]
             if below and re.fullmatch(r"={3,}|-{3,}", below[0].strip()):
                 below = below[1:]  # heading underline
@@ -119,7 +121,7 @@ def _extract_abstract(text: str) -> str:
                 return found
         elif not unmarked and not level and re.match(r"[A-Z]\S*[ \t]+[a-z]\S*[ \t]+[a-z]", rest):
             found = _paragraph([rest] + lines[i + 1:i + 1000])
-            if len(found) >= _MIN_UNMARKED:
+            if len(found) >= _MIN_UNMARKED and re.search(r"[.!?](?:\s|$)", found):
                 unmarked = found
     return unmarked
 

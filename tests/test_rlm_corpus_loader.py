@@ -36,6 +36,11 @@ class AbstractTests(unittest.TestCase):
             "**Abstract:** We show it.\n\nx",
             "## abstract\nWe show it.\n\nx",
             "__Abstract__\nWe show it.\n\nx",
+            "**Abstract.**We show it.\n\nx",
+            "**Abstract:**We show it.\n\nx",
+            "Structured abstract: We show it.\n\nx",
+            "## Extended Abstract\nWe show it.\n\nx",
+            "**Paper abstract:**\nWe show it.\n\nx",
             "Abstract\n========\n\nWe show it.\n\nx",
             "Abstract\n--------\nWe show it.\n\nx",
         ):
@@ -46,7 +51,7 @@ class AbstractTests(unittest.TestCase):
         self.check("Abstract: one\ntwo\n\nthree", "one\ntwo")
 
     def test_text_on_the_label_line_without_punctuation(self):
-        long = "Although models are common, " + "we show it " * 10
+        long = "Although models are common, " + "we show it " * 10 + "here."
         self.check(f"Abstract {long}\n\nx", long.strip())
         self.check(f"**Abstract** {long}\n\nx", long.strip())
         for title in ("Abstract Art in the 20th Century", "Abstract Syntax Trees " + "in compilers " * 12,
@@ -60,6 +65,8 @@ class AbstractTests(unittest.TestCase):
         self.check("Abstract: #1 cause of failure is timeout.\n\nx", "#1 cause of failure is timeout.")
 
     def test_clear_label_wins(self):
+        long = "Although models are common, " + "we show it " * 10 + "here."
+        self.check(f"Abstract {long}\n\nAbstract\nWe show it.", "We show it.")
         self.check("Abstract Art in the 20th Century\n\nBody\n\nAbstract\nWe show it.", "We show it.")
         self.check("Contents\nAbstract .......... 3\nAbstract . . . . 3\nAbstract 3\nAbstract .... iv\n\nAbstract\nWe show it.", "We show it.")
         self.check("Graphical Abstract\nFigure\n\nAbstract\nWe show it.", "We show it.")
@@ -68,7 +75,7 @@ class AbstractTests(unittest.TestCase):
 
     def test_contents_line_is_skipped(self):
         for lead in (" .......... ", " . . . . ", ". ", " . ", ": ", " - ", " \u2013 ", " "):
-            for page in ("3", "3.", "1-3", "1\u20133", "p. 3", "pp. 1-3", "S1", "iv", "iv-vi"):
+            for page in ("3", "3.", "1-3", "1\u20133", "p. 3", "pp. 1-3", "S1", "iv", "iv-vi", "iv - vi", "**3**"):
                 with self.subTest(lead=lead, page=page):
                     self.check(f"Abstract{lead}{page}\n1. Introduction. 4\n\nAbstract\nWe show it.", "We show it.")
 
@@ -84,6 +91,10 @@ class AbstractTests(unittest.TestCase):
         self.check("## Abstract\n\n## Introduction\n\nx", "")
         self.check("Graphical Abstract\nFigure\n\nx", "")
         self.check("Graphical\nAbstract\nFigure\n\nx", "")
+        self.check("**Graphical**\n**Abstract**\nFigure\n\nx", "")
+        self.check("Abstract Reasoning in the Wild:\nA Comprehensive Benchmark for Evaluating\n"
+                   "Visual Pattern Completion in Frontier Models\n\nSummary", "")
+        self.check("Structured abstract formats help readers.\n\nx", "")
         self.check("Video abstract:\nFigure\n\nx", "")
         self.check("2. Concrete vs. Abstract\nWe compare both.\n\nx", "")
         self.check("It moves from concrete to\nabstract. We test it.\n\nx", "")
