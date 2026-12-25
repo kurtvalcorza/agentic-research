@@ -1,0 +1,63 @@
+"""The review-literature corpus loader finds labelled abstracts and lists the papers it cannot read."""
+import io
+import json
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _load import load
+
+loader = load("skills/review-literature/scripts/rlm_corpus_loader.py")
+
+
+class AbstractTests(unittest.TestCase):
+    def check(self, text, expected):
+        self.assertEqual(loader._extract_abstract(text), expected)
+
+    def test_common_layouts(self):
+        for text in (
+            "# T\n\n## Abstract\n\nWe show it.\n\n## Intro\nx",
+            "# T\n\nAbstract\nWe show it.\n\nx",
+            "# T\n\nAbstract: We show it.\n\nx",
+            "# T\n\nAbstract We show it.\n\nx",
+            "# T\n\nAbstract\u2014We show it.\n\nx",
+            "# T\n\n**Abstract.** We show it.\n\nx",
+            "# T\n\nABSTRACT\n\nWe show it.",
+            "A B S T R A C T\nWe show it.\n\nx",
+        ):
+            with self.subTest(text=text):
+                self.check(text, "We show it.")
+
+    def test_keeps_wrapped_lines(self):
+        self.check("Abstract: one\ntwo\n\nthree", "one\ntwo")
+
+    def test_not_an_abstract(self):
+        self.check("Abstract art is popular.\n\nx", "")
+        self.check("We give an abstract\nmodel.\n\nx", "")
+        self.check("## Abstract\n\n## Introduction\n\nx", "")
+        self.check("No label here.", "")
+
+
+class MainTests(unittest.TestCase):
+    def test_lists_papers_without_abstract_or_text(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "good.md").write_text("Abstract: ok.\n", encoding="utf-8")
+            (root / "none.md").write_text("Just text.\n", encoding="utf-8")
+            (root / "empty.md").write_text("", encoding="utf-8")
+            out = root / "o.jsonl"
+            buf = io.StringIO()
+            with mock.patch.object(sys, "argv", ["x", str(root), "--out", str(out)]), redirect_stdout(buf):
+                self.assertEqual(loader.main(), 0)
+            text = buf.getvalue()
+            self.assertIn("Papers: 3. No readable text: 1. No abstract found: 1.", text)
+            self.assertIn("none.md", text)
+            self.assertEqual(len([json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]), 3)
+
+
+if __name__ == "__main__":
+    unittest.main()

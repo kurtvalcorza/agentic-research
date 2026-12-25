@@ -43,11 +43,29 @@ def _extract_title(text: str, fallback: str) -> str:
 
 
 def _extract_abstract(text: str) -> str:
-    # Simple heuristic: capture after an Abstract heading until next blank line
-    match = re.search(r"(?i)\babstract\b[:\s]*\n(.{0,2000}?)(\n\s*\n|$)", text)
-    if match:
-        return match.group(1).strip()
-    return ""
+    """Return the first paragraph after an "Abstract" label, or "" if none is found.
+
+    The label must start a line. It may be a heading, bold, or followed by a colon or dash,
+    with the text on the same line or below it.
+    """
+    match = re.search(
+        r"^[ \t]*(?:#{1,6}[ \t]*)?[*_]{0,2}(?:abstract|a b s t r a c t)\b(?P<rest>[^\n]*)\n?(?P<below>.*)",
+        text,
+        re.IGNORECASE | re.MULTILINE | re.DOTALL,
+    )
+    if not match:
+        return ""
+    rest = match.group("rest")
+    # "Abstract art is ..." is a sentence, not a label; "Abstract Although ..." is a label
+    if rest.strip() and not re.match(r"[ \t]*[*_]{0,2}[ \t]*[:.\u2013\u2014-]|[ \t]+[A-Z]", rest):
+        return ""
+    inline = re.sub(r"^[\s*_:.\u2013\u2014-]+", "", rest)
+    below = match.group("below")
+    body = f"{inline}\n{below}" if inline else below.lstrip()
+    paragraph = re.split(r"\n\s*\n", body, maxsplit=1)[0].strip()
+    if paragraph.startswith("#"):
+        return ""
+    return paragraph[:3000]
 
 
 def build_corpus(paths: list[Path]) -> list[dict[str, str]]:
@@ -88,6 +106,13 @@ def main() -> int:
             f.write("\n")
 
     print("Wrote", args.out)
+    no_text = [c["path"] for c in corpus if not c["text"].strip()]
+    no_abstract = [c["path"] for c in corpus if c["text"].strip() and not c["abstract"]]
+    print(f"Papers: {len(corpus)}. No readable text: {len(no_text)}. No abstract found: {len(no_abstract)}.")
+    for path in no_text:
+        print("  no text (scanned? run OCR):", path)
+    for path in no_abstract:
+        print("  no abstract (read the paper itself):", path)
     print("REPL load snippet:")
     print("import json")
     print("corpus = [json.loads(line) for line in open(r'%s', 'r', encoding='utf-8')]" % args.out)
