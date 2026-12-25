@@ -23,11 +23,15 @@ class AbstractTests(unittest.TestCase):
             "# T\n\n## Abstract\n\nWe show it.\n\n## Intro\nx",
             "# T\n\nAbstract\nWe show it.\n\nx",
             "# T\n\nAbstract: We show it.\n\nx",
-            "# T\n\nAbstract We show it.\n\nx",
             "# T\n\nAbstract\u2014We show it.\n\nx",
             "# T\n\n**Abstract.** We show it.\n\nx",
             "# T\n\nABSTRACT\n\nWe show it.",
             "A B S T R A C T\nWe show it.\n\nx",
+            "# T\n\n## **Abstract**\n\nWe show it.\n\nx",
+            "**Abstract**: We show it.\n\nx",
+            "1. Abstract\nWe show it.\n\nx",
+            "T\r\nAbstract\r\nWe show it.\r\n\r\nx",
+            "Some University Abstract\nWe show it.\n\nx",
         ):
             with self.subTest(text=text):
                 self.check(text, "We show it.")
@@ -35,10 +39,23 @@ class AbstractTests(unittest.TestCase):
     def test_keeps_wrapped_lines(self):
         self.check("Abstract: one\ntwo\n\nthree", "one\ntwo")
 
+    def test_text_on_the_label_line_without_punctuation(self):
+        long = "Although models are common, " + "we show it " * 10
+        self.check(f"Abstract {long}\n\nx", long.strip())
+        self.check("Abstract Art in the 20th Century\n\nBody", "")
+
+    def test_clear_label_wins(self):
+        self.check("Abstract Art in the 20th Century\n\nBody\n\nAbstract\nWe show it.", "We show it.")
+        self.check("Contents\nAbstract .......... 3\nAbstract . . . . 3\nAbstract 3\n\nAbstract\nWe show it.", "We show it.")
+        self.check("Graphical Abstract\nFigure\n\nAbstract\nWe show it.", "We show it.")
+
     def test_not_an_abstract(self):
         self.check("Abstract art is popular.\n\nx", "")
         self.check("We give an abstract\nmodel.\n\nx", "")
         self.check("## Abstract\n\n## Introduction\n\nx", "")
+        self.check("Graphical Abstract\nFigure\n\nx", "")
+        self.check("Abstract .......... 3\n", "")
+        self.check("Abstract", "")
         self.check("No label here.", "")
 
 

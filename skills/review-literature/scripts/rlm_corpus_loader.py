@@ -42,30 +42,49 @@ def _extract_title(text: str, fallback: str) -> str:
     return fallback
 
 
+# "Abstract" at the start of a line, allowing a heading mark, a number and bold or italics
+_LABEL = re.compile(
+    r"^[ \t]*(?:#{1,6}[ \t]*)?[*_]{0,2}(?:[0-9IVX]{1,4}[.)][ \t]*)?[*_]{0,2}"
+    r"(?:abstract|a b s t r a c t)\b(?P<rest>[^\n]*)",
+    re.IGNORECASE | re.MULTILINE,
+)
+# "Abstract" at the end of a line that PDF extraction joined to other text
+_JOINED_LABEL = re.compile(r"(?<!Graphical )(?<!GRAPHICAL )\b(?:Abstract|ABSTRACT)[ \t]{0,4}:?[ \t]{0,4}$", re.MULTILINE)
+_MIN_UNMARKED = 100  # shorter text after "Abstract Xyz" is more likely a title
+
+
+def _paragraph(text: str) -> str:
+    """Return the first paragraph of text, or "" if it is a heading."""
+    paragraph = re.split(r"\n[ \t]*\n", text.lstrip()[:20000], maxsplit=1)[0].strip()
+    return "" if paragraph.startswith("#") else paragraph[:3000]
+
+
 def _extract_abstract(text: str) -> str:
     """Return the first paragraph after an "Abstract" label, or "" if none is found.
 
-    The label must start a line. It may be a heading, bold, or followed by a colon or dash,
-    with the text on the same line or below it.
+    Clear labels win: "Abstract" alone on its line, or followed by a colon, dash or full stop.
+    Then "Abstract Although ...", if the text is long enough not to be a title. Last, a line
+    that ends in "Abstract". Table-of-contents lines are skipped.
     """
-    match = re.search(
-        r"^[ \t]*(?:#{1,6}[ \t]*)?[*_]{0,2}(?:abstract|a b s t r a c t)\b(?P<rest>[^\n]*)\n?(?P<below>.*)",
-        text,
-        re.IGNORECASE | re.MULTILINE | re.DOTALL,
-    )
-    if not match:
-        return ""
-    rest = match.group("rest")
-    # "Abstract art is ..." is a sentence, not a label; "Abstract Although ..." is a label
-    if rest.strip() and not re.match(r"[ \t]*[*_]{0,2}[ \t]*[:.\u2013\u2014-]|[ \t]+[A-Z]", rest):
-        return ""
-    inline = re.sub(r"^[\s*_:.\u2013\u2014-]+", "", rest)
-    below = match.group("below")
-    body = f"{inline}\n{below}" if inline else below.lstrip()
-    paragraph = re.split(r"\n\s*\n", body, maxsplit=1)[0].strip()
-    if paragraph.startswith("#"):
-        return ""
-    return paragraph[:3000]
+    text = text.replace("\r\n", "\n")
+    unmarked = ""
+    for match in _LABEL.finditer(text):
+        rest = match.group("rest")
+        if len(rest.strip()) > 1 and not rest.strip(" \t.0123456789"):
+            continue  # table of contents: only dots and a page number
+        body = rest.lstrip(" \t*_:.\u2013\u2014-") + text[match.end():match.end() + 20000]
+        if re.match(r"[ \t]*[*_]{0,2}[ \t]*(?:[:.\u2013\u2014-]|$)", rest):
+            paragraph = _paragraph(body)
+            if paragraph:
+                return paragraph
+        elif not unmarked and re.match(r"[ \t]+[A-Z]", rest):
+            paragraph = _paragraph(body)
+            if len(paragraph) >= _MIN_UNMARKED:
+                unmarked = paragraph
+    if unmarked:
+        return unmarked
+    joined = _JOINED_LABEL.search(text)
+    return _paragraph(text[joined.end():joined.end() + 20000]) if joined else ""
 
 
 def build_corpus(paths: list[Path]) -> list[dict[str, str]]:
