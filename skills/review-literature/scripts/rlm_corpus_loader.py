@@ -42,49 +42,77 @@ def _extract_title(text: str, fallback: str) -> str:
     return fallback
 
 
-# "Abstract" at the start of a line, allowing a heading mark, a number and bold or italics
 _LABEL = re.compile(
-    r"^[ \t]*(?:#{1,6}[ \t]*)?[*_]{0,2}(?:[0-9IVX]{1,4}[.)][ \t]*)?[*_]{0,2}"
-    r"(?:abstract|a b s t r a c t)\b(?P<rest>[^\n]*)",
-    re.IGNORECASE | re.MULTILINE,
+    r"(?P<mark>#{1,6}[ \t]+)?[*_]{0,2}(?P<number>[0-9IVX]{1,4}[.)][ \t]*)?[*_]{0,2}"
+    r"(?P<word>abstract|a b s t r a c t)\b[*_]{0,2}(?P<rest>.*)",
+    re.IGNORECASE,
 )
-# "Abstract" at the end of a line that PDF extraction joined to other text
-_JOINED_LABEL = re.compile(r"(?<!Graphical )(?<!GRAPHICAL )\b(?:Abstract|ABSTRACT)[ \t]{0,4}:?[ \t]{0,4}$", re.MULTILINE)
+_HEADING = re.compile(r"(#{1,6})[ \t]+\S")
+_NOT_THE_ABSTRACT = ("graphical", "visual", "video")
 _MIN_UNMARKED = 100  # shorter text after "Abstract Xyz" is more likely a title
 
 
-def _paragraph(text: str) -> str:
-    """Return the first paragraph of text, or "" if it is a heading."""
-    paragraph = re.split(r"\n[ \t]*\n", text.lstrip()[:20000], maxsplit=1)[0].strip()
-    return "" if paragraph.startswith("#") else paragraph[:3000]
+def _paragraph(lines: list[str], level: int = 0) -> str:
+    """Return the first paragraph. Under a heading of this level, keep deeper subheadings too."""
+    kept: list[str] = []
+    whole_section = False
+    for line in lines:
+        heading = _HEADING.match(line.strip())
+        if heading:
+            if kept and not whole_section:
+                break
+            if not level or len(heading.group(1)) <= level:
+                break
+            whole_section = True
+        elif not line.strip() and kept and not whole_section:
+            break
+        if line.strip() or kept:
+            kept.append(line)
+        if len(kept) >= 400:
+            break
+    return "\n".join(kept).strip()[:3000].strip()
 
 
 def _extract_abstract(text: str) -> str:
-    """Return the first paragraph after an "Abstract" label, or "" if none is found.
+    """Return the text under an "Abstract" label, or "" if there is no clear one.
 
-    Clear labels win: "Abstract" alone on its line, or followed by a colon, dash or full stop.
-    Then "Abstract Although ...", if the text is long enough not to be a title. Last, a line
-    that ends in "Abstract". Table-of-contents lines are skipped.
+    A blank result is reported to the user, so a doubtful label is not used. A clear label
+    ("Abstract" alone on its line, or followed by a colon, dash or full stop) wins over
+    "Abstract Although ...", which must be long and read like a sentence.
     """
-    text = text.replace("\r\n", "\n")
+    lines = text.replace("\r\n", "\n").replace("\u00a0", " ").split("\n")
     unmarked = ""
-    for match in _LABEL.finditer(text):
-        rest = match.group("rest")
-        if len(rest.strip()) > 1 and not rest.strip(" \t.0123456789"):
-            continue  # table of contents: only dots and a page number
-        body = rest.lstrip(" \t*_:.\u2013\u2014-") + text[match.end():match.end() + 20000]
-        if re.match(r"[ \t]*[*_]{0,2}[ \t]*(?:[:.\u2013\u2014-]|$)", rest):
-            paragraph = _paragraph(body)
-            if paragraph:
-                return paragraph
-        elif not unmarked and re.match(r"[ \t]+[A-Z]", rest):
-            paragraph = _paragraph(body)
-            if len(paragraph) >= _MIN_UNMARKED:
-                unmarked = paragraph
-    if unmarked:
-        return unmarked
-    joined = _JOINED_LABEL.search(text)
-    return _paragraph(text[joined.end():joined.end() + 20000]) if joined else ""
+    previous = ""
+    for i, raw in enumerate(lines):
+        line = raw.strip()
+        if not line:
+            continue
+        before, previous = previous, line
+        match = _LABEL.match(line)
+        if not match:
+            # "Paper abstract:" at the end of a line
+            if line.lower().endswith(" abstract:") and line.lower().split()[-2] not in _NOT_THE_ABSTRACT:
+                found = _paragraph(lines[i + 1:i + 1000])
+                if found:
+                    return found
+            continue
+        rest = match.group("rest").strip()
+        level = len((match.group("mark") or "").strip())
+        if match.group("word").startswith("abs") and not (level or match.group("number") or rest.startswith(":")):
+            continue  # lowercase "abstract" is a word in a sentence
+        if before.lower().split()[-1:] and before.lower().split()[-1] in _NOT_THE_ABSTRACT:
+            continue
+        if rest and re.fullmatch(r"[. \t]*[0-9ivxlcIVXLC]*", rest):
+            continue  # table of contents: dots and a page number
+        if not rest or rest[0] in ":.\u2013\u2014-":
+            found = _paragraph([rest.lstrip(" \t*_:.\u2013\u2014-")] + lines[i + 1:i + 1000], level)
+            if found:
+                return found
+        elif not unmarked and not level and re.match(r"[A-Z]\S*[ \t]+[a-z]", rest):
+            found = _paragraph([rest] + lines[i + 1:i + 1000])
+            if len(found) >= _MIN_UNMARKED:
+                unmarked = found
+    return unmarked
 
 
 def build_corpus(paths: list[Path]) -> list[dict[str, str]]:

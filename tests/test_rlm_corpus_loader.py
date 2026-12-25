@@ -31,7 +31,10 @@ class AbstractTests(unittest.TestCase):
             "**Abstract**: We show it.\n\nx",
             "1. Abstract\nWe show it.\n\nx",
             "T\r\nAbstract\r\nWe show it.\r\n\r\nx",
-            "Some University Abstract\nWe show it.\n\nx",
+            "Paper abstract:\nWe show it.\n\nx",
+            "Abstract\u00a0\nWe show it.\n\nx",
+            "**Abstract:** We show it.\n\nx",
+            "## abstract\nWe show it.\n\nx",
         ):
             with self.subTest(text=text):
                 self.check(text, "We show it.")
@@ -42,11 +45,20 @@ class AbstractTests(unittest.TestCase):
     def test_text_on_the_label_line_without_punctuation(self):
         long = "Although models are common, " + "we show it " * 10
         self.check(f"Abstract {long}\n\nx", long.strip())
-        self.check("Abstract Art in the 20th Century\n\nBody", "")
+        self.check(f"**Abstract** {long}\n\nx", long.strip())
+        for title in ("Abstract Art in the 20th Century", "Abstract Syntax Trees " + "in compilers " * 12,
+                      "# Abstract Algebra and representation theory " + "of groups " * 12):
+            with self.subTest(title=title):
+                self.check(f"{title}\n\nBody", "")
+
+    def test_structured_abstract(self):
+        self.check("## Abstract\n\n### Background\n\nA.\n\n### Results\n\nB.\n\n## Intro\nx",
+                   "### Background\n\nA.\n\n### Results\n\nB.")
+        self.check("Abstract: #1 cause of failure is timeout.\n\nx", "#1 cause of failure is timeout.")
 
     def test_clear_label_wins(self):
         self.check("Abstract Art in the 20th Century\n\nBody\n\nAbstract\nWe show it.", "We show it.")
-        self.check("Contents\nAbstract .......... 3\nAbstract . . . . 3\nAbstract 3\n\nAbstract\nWe show it.", "We show it.")
+        self.check("Contents\nAbstract .......... 3\nAbstract . . . . 3\nAbstract 3\nAbstract .... iv\n\nAbstract\nWe show it.", "We show it.")
         self.check("Graphical Abstract\nFigure\n\nAbstract\nWe show it.", "We show it.")
 
     def test_not_an_abstract(self):
@@ -54,6 +66,11 @@ class AbstractTests(unittest.TestCase):
         self.check("We give an abstract\nmodel.\n\nx", "")
         self.check("## Abstract\n\n## Introduction\n\nx", "")
         self.check("Graphical Abstract\nFigure\n\nx", "")
+        self.check("Graphical\nAbstract\nFigure\n\nx", "")
+        self.check("Video abstract:\nFigure\n\nx", "")
+        self.check("2. Concrete vs. Abstract\nWe compare both.\n\nx", "")
+        self.check("It moves from concrete to\nabstract. We test it.\n\nx", "")
+        self.check("We give an\nabstract\nmodel.\n\nx", "")
         self.check("Abstract .......... 3\n", "")
         self.check("Abstract", "")
         self.check("No label here.", "")
@@ -72,8 +89,12 @@ class MainTests(unittest.TestCase):
                 self.assertEqual(loader.main(), 0)
             text = buf.getvalue()
             self.assertIn("Papers: 3. No readable text: 1. No abstract found: 1.", text)
-            self.assertIn("none.md", text)
-            self.assertEqual(len([json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]), 3)
+            warnings = [line.strip() for line in text.splitlines() if line.startswith("  no ")]
+            self.assertEqual(warnings, [f"no text (scanned? run OCR): {root / 'empty.md'}",
+                                        f"no abstract (read the paper itself): {root / 'none.md'}"])
+            corpus = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual({Path(c["path"]).name: c["abstract"] for c in corpus},
+                             {"good.md": "ok.", "none.md": "", "empty.md": ""})
 
 
 if __name__ == "__main__":

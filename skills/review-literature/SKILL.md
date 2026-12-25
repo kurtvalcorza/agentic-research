@@ -136,7 +136,7 @@ Use a Python REPL as the paper store. Do not paste full PDF text into the prompt
 
 **1. Phase 1: Corpus Screening (Agent: Screener)**
    - RLM loop over `corpus` abstracts only (no full text in prompt)
-   - The loader lists papers with no abstract or no text; read their introduction and conclusion, or mark them UNCERTAIN
+   - The loader lists papers it could not use. No abstract: read the introduction and conclusion, or mark UNCERTAIN. No text: run OCR first, or mark UNCERTAIN
    - Evaluates against screening criteria via sub-calls
    - Assigns relevance scores (0-10)
    - Produces screening report with INCLUDE/EXCLUDE/UNCERTAIN decisions
