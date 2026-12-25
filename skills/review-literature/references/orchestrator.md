@@ -100,7 +100,7 @@ I've built a logical outline from the synthesis matrix.
 - Request revisions → Tell me what to change
 - Edit directly → Revise the outline file yourself
 
-**This is the HANDOFF POINT to Enhance Writing.** After you approve, Phase 4+ becomes human-led with AI provocations.
+**This is the HANDOFF POINT to Tools for Thought.** After you approve, Phase 4+ becomes human-led with AI provocations.
 
 **When ready, tell me to create the handoff document.**
 ```
@@ -111,14 +111,14 @@ I've built a logical outline from the synthesis matrix.
 
 **Trigger:** User is writing Phase 4 draft
 
-**Mode:** Continuous provocation (Enhance Writing style)
+**Mode:** Continuous provocation (Tools for Thought style)
 
 **Orchestrator's role:**
 - Monitor user's draft progress
 - Provide provocations when requested
 - Challenge claims as they emerge
 - Surface contradictions from Phase 2 synthesis
-- Link to Enhance Writing academic writing protocol
+- Link to Tools for Thought academic writing protocol
 
 **No formal checkpoint - user drives Phase 4 at their own pace.**
 
@@ -303,7 +303,7 @@ If any check fails, pause and request the missing inputs or suggest running Phas
 - `outputs/phase3-argument-outline_project.md`
 - `outputs/phase2-synthesis-matrix_project.md`
 - `corpus/approved/` (user reads papers themselves)
-- Enhance Writing academic writing protocol
+- Tools for Thought academic writing protocol
 
 **Create handoff document:**
 - `outputs/phase4-handoff-document_project.md`

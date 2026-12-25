@@ -162,7 +162,7 @@ You are EXPECTED to revise the outline based on your domain expertise. This is a
 - What you have (corpus, synthesis, outline)
 - Critical provocations before writing
 - Anti-patterns to avoid
-- Enhance Writing protocol
+- Tools for Thought protocol
 
 **CRITICAL NEXT STEP:** Read [[handoff-guide|Phase 3→4 Handoff Guide]] before writing.
 

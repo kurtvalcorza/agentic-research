@@ -368,7 +368,7 @@ User: "Yes"
 
 ### Step 4: Write Manuscript Slide Deck Phase 2 (Interrogation)
 
-**Enhance Writing mode:**
+**Tools for Thought mode:**
 ```
 Agent: "Your synthesis identifies 6 themes. Which ONE should anchor this talk?
 
@@ -539,7 +539,7 @@ Agent: "Export complete! Generated files in 01_Projects/Research/AI-Ethics/:
 
 **Write Manuscript Slide Deck adds:**
 - SCIPAB framing (Implication, Action, Benefit)
-- Enhance Writing interrogation (strategic clarity)
+- Tools for Thought interrogation (strategic clarity)
 - Visual design (Marp templates, SCIPAB color coding)
 - Export automation (PDF/PPTX/HTML)
 

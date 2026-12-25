@@ -58,7 +58,7 @@ status: active
 - ✅ Phase 0: Interactive criteria generation (optional)
 - ✅ Corpus screening with inclusion/exclusion criteria
 - ✅ Automatic extraction and thematic synthesis
-- ✅ Human-led drafting with Enhance Writing provocation
+- ✅ Human-led drafting with Tools for Thought provocation
 - ✅ Contribution framing, citation validation, consistency checking
 - ✅ Supports mixed formats (PDFs + Markdown)
 
@@ -68,7 +68,7 @@ Phase 0: Interactive Criteria Generation (optional)
 Phase 1: Corpus Screening → approved corpus
 Phase 2: Extraction & Synthesis → synthesis notes
 Phase 3: Argument Structuring → outline
-Phase 4: Drafting (Human + Enhance Writing) → draft sections
+Phase 4: Drafting (Human + Tools for Thought) → draft sections
 Phase 6: Contribution Framing → positioned contribution
 Phase 5: Citation Validation → validated citations
 Phase 7: Consistency Validation → final review
@@ -199,7 +199,7 @@ Skip Phase 0 and 1 (corpus screening).
 Just run:
 - Phase 2: Extraction & Synthesis
 - Phase 3: Argument Structuring
-- Phase 4: Drafting (with Enhance Writing)
+- Phase 4: Drafting (with Tools for Thought)
 ```
 
 ---
@@ -266,7 +266,7 @@ Resume from Phase 4.
 **Related:**
 - [[../../review-literature/SKILL]]
 - [[../../write-manuscript/SKILL]]
-- [[../../enhance-writing/SKILL]]
+- [[../../tools-for-thought/SKILL]]
 
 
 

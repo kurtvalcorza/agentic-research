@@ -15,7 +15,7 @@ How do you reconcile two conflicting paradigms?
 - Philosophy: AI as task completer
 - Output: Citation-validated drafts ready for submission
 
-**Enhance Writing (Cognition-First)**
+**Tools for Thought (Cognition-First)**
 - AI as provocateur, not writer
 - Goal: Deep understanding and original thinking
 - Philosophy: AI as cognitive enhancement tool
@@ -163,9 +163,9 @@ Answer these BEFORE drafting:
    - Revise as your understanding deepens
    - Own the intellectual work
 
-## Next Steps: Engage Enhance Writing
+## Next Steps: Engage Tools for Thought
 
-Switch to [[../enhance-writing/references/academic-writing|Academic Writing Protocol]]:
+Switch to [[../tools-for-thought/references/academic-writing|Academic Writing Protocol]]:
 
 **Phase 1: Literature Engagement**
 - Your corpus is pre-screened, but YOU must READ papers
@@ -262,14 +262,14 @@ User Inputs
 ║  • Challenge AI's outline                           ║
 ║  • Own the intellectual work                        ║
 ║                                                      ║
-║  Next: Enhance Writing Academic Writing Protocol  ║
+║  Next: Tools for Thought Academic Writing Protocol  ║
 ╚═════════════════════════════════════════════════════╝
 
         ↓
 
 ┌───────────────────────┐
 │ PHASE 4: DRAFTING     │  👤 HUMAN-LED
-│ Mode: Provocation     │  (Enhance Writing)
+│ Mode: Provocation     │  (Tools for Thought)
 └───────────────────────┘
         ↓
    User writes with provocations:
@@ -345,7 +345,7 @@ User Inputs
    - Writing synthesis: You thought deeply, AI provoked ✓
 
 4. ✅ **You finish having thought MORE deeply, not less**
-   - Core Enhance Writing principle
+   - Core Tools for Thought principle
    - AI was a cognitive enhancement tool, not a replacement
 
 ### You Did It Wrong If:
@@ -374,7 +374,7 @@ User Inputs
 - Want structured extraction to organize initial reading
 - Have limited time for mechanical tasks, want to focus on synthesis
 
-### Use Pure Enhance Writing When:
+### Use Pure Tools for Thought When:
 - Already read papers, just need synthesis provocations
 - Small corpus (< 10 papers) where screening isn't needed
 - Deep dive into specific papers you've already identified
@@ -382,16 +382,16 @@ User Inputs
 
 ### Use Both (Recommended):
 1. **This skill** for Phases 1-3: Discovery, screening, extraction
-2. **Enhance Writing** for Phases 4-7: Synthesis, writing, refinement
+2. **Tools for Thought** for Phases 4-7: Synthesis, writing, refinement
 
 ## Philosophical Alignment
 
-### Microsoft Research: Enhance Writing Framework
+### Microsoft Research: Tools for Thought Framework
 
 > "What would you rather have? A tool that thinks for you, or a tool that makes you think?"
 > — Advait Sarkar, Microsoft Research
 
-This hybrid workflow applies Enhance Writing principles:
+This hybrid workflow applies Tools for Thought principles:
 
 | AI as Assistant (Wrong) | AI as Tool for Thought (Right) |
 |-------------------------|--------------------------------|
@@ -405,7 +405,7 @@ This hybrid workflow applies Enhance Writing principles:
 
 ### Integration with an Existing Review Workflow
 
-This skill extends your existing Enhance Writing skill:
+This skill extends your existing Tools for Thought skill:
 
 ```
 Capture (Inbox)
@@ -436,8 +436,8 @@ Reference (Knowledge Base)
 - [[references/workflow-phases|Detailed Phase Descriptions]]
 - [[references/handoff-guide|Phase 3→4 Handoff Step-by-Step]]
 - [[references/checkpoint-protocol|Human Checkpoint Guidelines]]
-- [[../enhance-writing/SKILL|Enhance Writing Skill]]
-- [[../enhance-writing/references/academic-writing|Academic Writing Protocol]]
+- [[../tools-for-thought/SKILL|Tools for Thought Skill]]
+- [[../tools-for-thought/references/academic-writing|Academic Writing Protocol]]
 
 ## Version History
 
@@ -445,6 +445,6 @@ Reference (Knowledge Base)
 - Initial integration philosophy
 - Hybrid handoff design (Phase 3→4)
 - Success criteria and anti-patterns
-- Alignment with Enhance Writing framework
+- Alignment with Tools for Thought framework
 
 

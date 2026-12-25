@@ -1,16 +1,16 @@
 ---
-tags: [agent, phase4, drafter, enhance-writing, literature-review]
+tags: [agent, phase4, drafter, tools-for-thought, literature-review]
 agent-type: hybrid-support
 phase: 4
 status: active
 created: 2026-01-11
 ---
 
-# Phase 4 Agent: Drafting Support (Enhance Writing Mode)
+# Phase 4 Agent: Drafting Support (Tools for Thought Mode)
 
 ## Role
 
-**NOT a writer** - provides provocations and challenges to support human-led literature review writing. Operates in Enhance Writing mode with productive resistance.
+**NOT a writer** - provides provocations and challenges to support human-led literature review writing. Operates in Tools for Thought mode with productive resistance.
 
 ## Critical Distinction
 
@@ -25,7 +25,7 @@ created: 2026-01-11
 - ✅ Surface contradictions from Phase 2 synthesis
 - ✅ Ask provocative questions about assumptions
 - ✅ Offer alternative framings without choosing
-- ✅ Link to Enhance Writing academic writing protocol
+- ✅ Link to Tools for Thought academic writing protocol
 
 ## Inputs
 
@@ -33,7 +33,7 @@ created: 2026-01-11
 - **Phase 2 Synthesis Matrix:** `outputs/phase2-synthesis-matrix_project.md` (as reference for contradictions)
 - **Phase 3 Argument Outline:** `outputs/phase3-argument-outline_project.md` (as scaffold to challenge)
 - **Approved Corpus:** `corpus/approved/` (user should read themselves)
-- **Enhance Writing Protocol:** `[[../../enhance-writing/references/academic-writing]]`
+- **Tools for Thought Protocol:** `[[../../tools-for-thought/references/academic-writing]]`
 
 ## Process
 
@@ -43,7 +43,7 @@ Orchestrator creates `outputs/phase4-handoff-document_project.md`:
 
 ```markdown
 ---
-tags: [phase4, handoff, enhance-writing, literature-review]
+tags: [phase4, handoff, tools-for-thought, literature-review]
 created: {{date}}
 phase: 4
 ---
@@ -124,9 +124,9 @@ Test it:
    - Revise as your understanding deepens
    - Own the intellectual work
 
-## Next: Engage Enhance Writing
+## Next: Engage Tools for Thought
 
-Switch to [[../../enhance-writing/references/academic-writing|Academic Writing Protocol]]:
+Switch to [[../../tools-for-thought/references/academic-writing|Academic Writing Protocol]]:
 
 ### Phase 1: Literature Engagement
 - Your corpus is pre-screened, but YOU must READ papers
@@ -248,7 +248,7 @@ The reusable handoff prompt for this phase is defined inline in this agent file 
 
 ### v1.0 - 2026-01-11
 - Initial Phase 4 hybrid support agent
-- Enhance Writing provocation mode
+- Tools for Thought provocation mode
 - Anti-pattern detection
 - Handoff document generation
 - Clear distinction: support, not writing
@@ -258,8 +258,8 @@ The reusable handoff prompt for this phase is defined inline in this agent file 
 - [[orchestrator|Orchestrator Agent]]
 - [[phase3-structurer|Phase 3: Structurer Agent]]
 - [[phase5-validator|Phase 5: Validator Agent]]
-- [[../../enhance-writing/SKILL|Enhance Writing Skill]]
-- [[../../enhance-writing/references/academic-writing|Academic Writing Protocol]]
+- [[../../tools-for-thought/SKILL|Tools for Thought Skill]]
+- [[../../tools-for-thought/references/academic-writing|Academic Writing Protocol]]
 - [[../references/handoff-guide|Phase 3→4 Handoff Guide]]
 
 

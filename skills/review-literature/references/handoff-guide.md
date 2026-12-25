@@ -1,5 +1,5 @@
 ---
-tags: [reference, handoff, phase3-to-phase4, enhance-writing, literature-review]
+tags: [reference, handoff, phase3-to-phase4, tools-for-thought, literature-review]
 created: 2026-01-11
 ---
 
@@ -256,11 +256,11 @@ Contribution: Z
 
 **Result:** You used AI's structure as a scaffold, not a script.
 
-## Engaging Enhance Writing (Phase 4)
+## Engaging Tools for Thought (Phase 4)
 
-Now that you've read papers and challenged the outline, engage [[../../enhance-writing/references/academic-writing|Academic Writing Protocol]]:
+Now that you've read papers and challenged the outline, engage [[../../tools-for-thought/references/academic-writing|Academic Writing Protocol]]:
 
-### 1. Literature Engagement (Enhance Writing Phase 1)
+### 1. Literature Engagement (Tools for Thought Phase 1)
 
 **Your corpus is pre-screened, but YOU must read papers.**
 
@@ -271,7 +271,7 @@ Now that you've read papers and challenged the outline, engage [[../../enhance-w
   - **Limitation:** What doesn't it cover?
   - **Connection:** How does it relate to other papers?
 
-### 2. Argument Construction (Enhance Writing Phase 2)
+### 2. Argument Construction (Tools for Thought Phase 2)
 
 **Test AI-generated outline against YOUR reading.**
 
@@ -283,7 +283,7 @@ Now that you've read papers and challenged the outline, engage [[../../enhance-w
   - Does Unknown follow from Known?
   - Does Contribution address Unknown?
 
-### 3. Handle Contradictions (Enhance Writing Phase 3)
+### 3. Handle Contradictions (Tools for Thought Phase 3)
 
 **Phase 2 surfaced contradictions - don't smooth them over.**
 
@@ -297,7 +297,7 @@ Example from Phase 2:
 - Take a position: Which finding is more reliable? Why?
 - Or: Frame as unresolved debate requiring future research
 
-### 4. Write Discussion (Enhance Writing Phase 4)
+### 4. Write Discussion (Tools for Thought Phase 4)
 
 **After drafting literature review, write discussion:**
 
@@ -306,7 +306,7 @@ Example from Phase 2:
 - **Implication:** What should change (practice, policy, research)?
 - **Limitation:** What can't I claim based on this evidence?
 
-### 5. Self-Review (Enhance Writing Phase 5)
+### 5. Self-Review (Tools for Thought Phase 5)
 
 **Before submitting to Phase 6 (Contribution Framing):**
 
@@ -393,7 +393,7 @@ During Phase 4, when you ask for help:
 - Initial Phase 3→4 handoff guide
 - Critical provocations before writing
 - Anti-patterns and correct approaches
-- Enhance Writing integration protocol
+- Tools for Thought integration protocol
 - Success indicators and tests
 
 ## Related
@@ -403,7 +403,7 @@ During Phase 4, when you ask for help:
 - [[../README|Quick Start Guide]]
 - [[phase3-structurer|Phase 3: Structurer Agent]]
 - [[phase4-drafter|Phase 4: Drafter Support]]
-- [[../../enhance-writing/references/academic-writing|Academic Writing Protocol]]
+- [[../../tools-for-thought/references/academic-writing|Academic Writing Protocol]]
 - [[workflow-phases|Detailed Phase Descriptions]]
 - [[checkpoint-protocol|Checkpoint Protocol]]
 

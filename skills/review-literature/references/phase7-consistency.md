@@ -236,7 +236,7 @@ All artifacts are in `01_Projects/Research/outputs/literature-reviews/{{project}
 1. **Phase 1:** `phase1-screening-report_project.md` ({{N}} papers approved)
 2. **Phase 2:** `phase2-synthesis-matrix_project.md` ({{N}} themes identified)
 3. **Phase 3:** `phase3-argument-outline_project.md` (Known → Unknown → Contribution)
-4. **Phase 4:** `phase4-handoff-document_project.md` (Enhance Writing transition)
+4. **Phase 4:** `phase4-handoff-document_project.md` (Tools for Thought transition)
 5. **Phase 5:** `phase5-citation-validation_project.md` ({{N}} citations validated)
 6. **Phase 6:** `phase6-contribution-framing_project.md` ({{Chosen framing}})
 7. **Phase 7:** `phase7-consistency-report_project.md` (This report)

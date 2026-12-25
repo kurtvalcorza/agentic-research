@@ -137,7 +137,7 @@ User writes literature review with AI provocations, NOT AI writing.
 - `outputs/phase2-synthesis-matrix_project.md` (as reading lenses)
 - `outputs/phase3-argument-outline_project.md` (as scaffold)
 - Approved papers in `corpus/approved/` (user MUST read)
-- [[../../enhance-writing/references/academic-writing|Enhance Writing Protocol]]
+- [[../../tools-for-thought/references/academic-writing|Tools for Thought Protocol]]
 
 ### Process
 **BEFORE Writing:**
@@ -146,7 +146,7 @@ User writes literature review with AI provocations, NOT AI writing.
 3. Challenge Phase 3 outline based on YOUR reading
 
 **DURING Writing:**
-1. Use Enhance Writing academic writing protocol
+1. Use Tools for Thought academic writing protocol
 2. Write in YOUR voice, YOUR framing
 3. AI provides provocations when requested:
    - "Can you defend this claim?"

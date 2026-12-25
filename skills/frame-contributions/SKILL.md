@@ -27,7 +27,7 @@ description: "Contribution framing with integrated Tools for Thought provocation
 ## Dependencies
 
 ### Required Skills
-- **[[../../tools-for-thought/SKILL|Tools for Thought]]** - Provocation mode for strategic clarity
+- **[[../tools-for-thought/SKILL|Tools for Thought]]** - Provocation mode for strategic clarity
 
 ### Required Capabilities
 - `file-read` - Read draft, synthesis, and outline
