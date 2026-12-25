@@ -40,7 +40,7 @@ Start: "review the literature on [topic]" / "I need a systematic review"
 │  └─ validate-evidence (legacy GRADE compatibility or current/full GRADE profile;
 │     risk-of-bias domain from appraisal)
 │
-├─ Drafting → draft-section → write-manuscript (with enhance-writing, tools-for-thought,
+├─ Drafting → draft-section → write-manuscript (with tools-for-thought,
 │     frame-contributions for contribution framing)
 │
 ├─ Validation (before submission)
@@ -101,7 +101,6 @@ absence and fall back to the keyless scripts automatically.
 | draft-section | drafting | — |
 | write-manuscript | drafting | — |
 | frame-contributions | drafting | — |
-| enhance-writing | drafting (support) | — |
 | tools-for-thought | drafting (support) | — |
 | validate-citations | validation (internal) | — |
 | verify-sources | validation (external) | resolve_citation.py |

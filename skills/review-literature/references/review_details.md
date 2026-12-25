@@ -56,6 +56,6 @@ Writing a literature review for an Example Research Institute Project Atlas proj
 ## Hybrid Workflow Philosophy: Why Hybrid?
 This skill reconciles two paradigms:
 1. **Automation-First:** Fast, thorough corpus processing.
-2. **Enhance Writing (Cognition):** Deep understanding through provocation.
+2. **Tools for Thought (Cognition):** Deep understanding through provocation.
 
 The handoff point (Phase 3→4) ensures you automate tedious tasks while preserving intellectual ownership where it matters most. **You must read the papers yourself.** AI synthesis notes are lenses for reading, not replacements for reading.

@@ -234,7 +234,7 @@ Before writing:
 1. **Challenge this outline:** Do you agree with the Known/Unknown/Contribution structure?
 2. **Read papers yourself:** Don't rely solely on Phase 2 synthesis matrix
 3. **Revise as needed:** Your understanding will deepen as you read
-4. **Use Enhance Writing:** Engage academic writing protocol for Phase 4
+4. **Use Tools for Thought:** Engage academic writing protocol for Phase 4
 
 The handoff document will guide you through this transition.
 ```

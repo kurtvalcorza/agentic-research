@@ -405,7 +405,7 @@ Outcomes:
 - Document in `STAGING.md` as "SCIPAB Seed"
 
 **Phase 2 (Interrogation):**
-- Enhance Writing mode challenges weak Implications and Actions
+- Tools for Thought mode challenges weak Implications and Actions
 - Forces user to clarify stakes and concrete steps
 
 **Phase 3 (Drafting):**

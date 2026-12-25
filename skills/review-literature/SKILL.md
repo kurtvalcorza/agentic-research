@@ -14,8 +14,8 @@ description: "Automate literature review from PDF corpus screening through manus
 ## Dependencies
 
 ### Required Skills
-- **[[../enhance-writing/SKILL|Enhance Writing]]** - Required for Phases 4-7 (human-led synthesis and writing)
-- **[[../enhance-writing/references/academic-writing|Academic Writing Protocol]]** - Specific protocol for literature review writing
+- **[[../tools-for-thought/SKILL|Tools for Thought]]** - Required for Phases 4-7 (human-led synthesis and writing)
+- **[[../tools-for-thought/references/academic-writing|Academic Writing Protocol]]** - Specific protocol for literature review writing
 
 ### Required Tools
 - `file-read` - Read PDF files and Markdown corpus candidates
@@ -33,7 +33,7 @@ description: "Automate literature review from PDF corpus screening through manus
 - **Phase 1**: Requires screening criteria + corpus candidates
 - **Phase 2**: Requires Phase 1 completion + approved corpus
 - **Phase 3**: Requires Phase 2 completion + synthesis notes
-- **Phase 4**: Requires Phase 3 completion + handoff to Enhance Writing
+- **Phase 4**: Requires Phase 3 completion + handoff to Tools for Thought
 - **Phase 5**: Requires Phase 4 completion + draft manuscript
 - **Phase 6**: Requires Phase 5 completion + validated draft
 - **Phase 7**: Requires Phase 6 completion + contribution framing
@@ -53,12 +53,12 @@ description: "Automate literature review from PDF corpus screening through manus
 - **[[../orchestrate-research/SKILL|Orchestrate Research]]** - Run the multi-phase pipeline with validation gates.
 - **[[../review-literature/references/ORCHESTRATOR-DECISION-TREE|Orchestrator Decision Tree]]** - Choose between review-literature and adjacent workflows.
 
-**Critical Note:** Phases 1-3 are automated. Phases 4-7 require human intellectual engagement via Enhance Writing.
+**Critical Note:** Phases 1-3 are automated. Phases 4-7 require human intellectual engagement via Tools for Thought.
 
 ***
 
 ## Purpose
-Automate literature discovery, screening, and extraction (Phases 1-3), then hand off to human-led synthesis using Enhance Writing methodology (Phases 4-7) for publication-ready academic reviews. Optional Phase 0 provides interactive guidance for generating screening criteria.
+Automate literature discovery, screening, and extraction (Phases 1-3), then hand off to human-led synthesis using Tools for Thought methodology (Phases 4-7) for publication-ready academic reviews. Optional Phase 0 provides interactive guidance for generating screening criteria.
 
 ## Domain
 research
@@ -90,7 +90,7 @@ research
 - **Phase 3 Output:** `argument-outline_project.md` - Structured outline (Known → Gap → Contribution)
 
 ### Phase 4-7 Outputs (Human-Led/Hybrid)
-- **Phase 4 Output:** `handoff-document_project.md` - Transition protocol to Enhance Writing
+- **Phase 4 Output:** `handoff-document_project.md` - Transition protocol to Tools for Thought
 - **Phase 5 Output:** `citation-validation_project.md` - Citation accuracy verification
 - **Phase 6 Output:** `contribution-framing_project.md` - Positioning options for your contribution
 - **Phase 7 Output:** `consistency-report_project.md` - Final quality assurance check
@@ -167,7 +167,7 @@ You receive:
 - Argument outline (Phase 3) - use as **scaffold**, not script
 
 **Before writing, engage with:**
-- [[../enhance-writing/references/academic-writing|Enhance Writing Academic Writing Protocol]]
+- [[../tools-for-thought/references/academic-writing|Tools for Thought Academic Writing Protocol]]
 - [[references/handoff-guide|Phase 3→4 Handoff Guide]]
 
 ### HUMAN-LED PHASES (4-7): Synthesis & Writing

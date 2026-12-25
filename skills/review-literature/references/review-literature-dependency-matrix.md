@@ -29,7 +29,7 @@ Phase 3: Argument Structuring
   ├─ Required Inputs: outputs/phase2-synthesis-notes_project.md
   └─ Produces: outputs/phase3-argument-outline_project.md
 
-Phase 4: Drafting (Human-Led with Enhance Writing)
+Phase 4: Drafting (Human-Led with Tools for Thought)
   ├─ Dependencies: Phase 1, 2, AND 3 MUST be complete
   ├─ Required Inputs: phase2-synthesis-notes_project.md, phase3-argument-outline_project.md
   └─ Produces: outputs/phase4-handoff-document_project.md, user-written draft sections
@@ -210,8 +210,8 @@ dependencies:
 validation:
   - check: "All prerequisite files exist"
     error: "Missing inputs for drafting phase"
-  - check: "Enhance Writing skill available"
-    warning: "Drafting phase uses Enhance Writing. Ensure skill is loaded."
+  - check: "Tools for Thought skill available"
+    warning: "Drafting phase uses Tools for Thought. Ensure skill is loaded."
 
 produces:
   required:
@@ -482,7 +482,7 @@ Before spawning agent for any phase:
    - Phase 1: Corpus files exist
    - Phase 2: Approved corpus has >0 papers
    - Phase 3: Synthesis notes have theme structure
-   - Phase 4: Enhance Writing skill available
+   - Phase 4: Tools for Thought skill available
    - Phases 5-7: User draft sections provided
 
 5. **Decision logic**:

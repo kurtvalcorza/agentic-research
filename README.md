@@ -57,7 +57,7 @@ flowchart TB
 | **Screening** | `screen-literature` (single or dual-reviewer + κ) |
 | **Extraction & synthesis** | `extract-synthesis`, `synthesize-research`, `recursive-lit-review`, `structure-arguments` |
 | **Appraisal & grading** | `appraise-risk-of-bias` (human-gated), `validate-evidence` (GRADE) |
-| **Drafting** | `draft-section`, `write-manuscript`, `frame-contributions`, `enhance-writing`, `tools-for-thought` |
+| **Drafting** | `draft-section`, `write-manuscript`, `frame-contributions`, `tools-for-thought` |
 | **Validation** | `verify-sources` (external), `validate-citations` (internal), `validate-consistency`, `validate-manuscript` (single-pass batch), `verify-review` (loop to a verified end-state) |
 | **Reporting** | `prisma-flow` |
 | **Orchestration** | `orchestrate-research`, `review-literature` |
