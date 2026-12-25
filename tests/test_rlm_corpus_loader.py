@@ -60,6 +60,15 @@ class AbstractTests(unittest.TestCase):
         self.check("Abstract Art in the 20th Century\n\nBody\n\nAbstract\nWe show it.", "We show it.")
         self.check("Contents\nAbstract .......... 3\nAbstract . . . . 3\nAbstract 3\nAbstract .... iv\n\nAbstract\nWe show it.", "We show it.")
         self.check("Graphical Abstract\nFigure\n\nAbstract\nWe show it.", "We show it.")
+        self.check("# Abstract-State Machines for Design\n\nBody\n\n## Abstract\n\nWe show it.", "We show it.")
+        self.check("# Generative Models for Video\n\nAbstract\n\nWe show it.", "We show it.")
+        for page in ("1-3", "p. 3", "S1", "3."):
+            with self.subTest(page=page):
+                self.check(f"Abstract .......... {page}\n1. Introduction .... 4\n\nAbstract\nWe show it.", "We show it.")
+
+    def test_keeps_the_first_characters(self):
+        self.check("Abstract: -10 degrees is the threshold.\n\nx", "-10 degrees is the threshold.")
+        self.check("Abstract: *In vitro* assays show it.\n\nx", "*In vitro* assays show it.")
 
     def test_not_an_abstract(self):
         self.check("Abstract art is popular.\n\nx", "")
@@ -71,6 +80,12 @@ class AbstractTests(unittest.TestCase):
         self.check("2. Concrete vs. Abstract\nWe compare both.\n\nx", "")
         self.check("It moves from concrete to\nabstract. We test it.\n\nx", "")
         self.check("We give an\nabstract\nmodel.\n\nx", "")
+        self.check("Abstract-based reasoning fails.\n\nx", "")
+        self.check("The formulation is deliberately abstract:\nlet G be a graph.\n\nx", "")
+        self.check("The distinction is not merely\nabstract: it affects speed.\n\nx", "")
+        self.check("We consider (i) concrete and\nii. abstract\nmodels.\n\nx", "")
+        self.check("Abstract Algebra and Representation Theory of Finite Groups\n"
+                   "Alice Smith, Department of Mathematics, Example University\n\nx", "")
         self.check("Abstract .......... 3\n", "")
         self.check("Abstract", "")
         self.check("No label here.", "")
@@ -83,18 +98,20 @@ class MainTests(unittest.TestCase):
             (root / "good.md").write_text("Abstract: ok.\n", encoding="utf-8")
             (root / "none.md").write_text("Just text.\n", encoding="utf-8")
             (root / "empty.md").write_text("", encoding="utf-8")
+            (root / "scan.md").write_text("\n\n", encoding="utf-8")
             out = root / "o.jsonl"
             buf = io.StringIO()
             with mock.patch.object(sys, "argv", ["x", str(root), "--out", str(out)]), redirect_stdout(buf):
                 self.assertEqual(loader.main(), 0)
             text = buf.getvalue()
-            self.assertIn("Papers: 3. No readable text: 1. No abstract found: 1.", text)
+            self.assertIn("Papers: 4. No readable text: 2. No abstract found: 1.", text)
             warnings = [line.strip() for line in text.splitlines() if line.startswith("  no ")]
             self.assertEqual(warnings, [f"no text (scanned? run OCR): {root / 'empty.md'}",
+                                        f"no text (scanned? run OCR): {root / 'scan.md'}",
                                         f"no abstract (read the paper itself): {root / 'none.md'}"])
             corpus = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
             self.assertEqual({Path(c["path"]).name: c["abstract"] for c in corpus},
-                             {"good.md": "ok.", "none.md": "", "empty.md": ""})
+                             {"good.md": "ok.", "none.md": "", "empty.md": "", "scan.md": ""})
 
 
 if __name__ == "__main__":

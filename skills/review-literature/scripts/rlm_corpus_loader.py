@@ -43,7 +43,7 @@ def _extract_title(text: str, fallback: str) -> str:
 
 
 _LABEL = re.compile(
-    r"(?P<mark>#{1,6}[ \t]+)?[*_]{0,2}(?P<number>[0-9IVX]{1,4}[.)][ \t]*)?[*_]{0,2}"
+    r"(?P<mark>#{1,6}[ \t]+)?[*_]{0,2}(?P<number>(?-i:[0-9]{1,2}|[IVX]{1,4})[.)][ \t]*)?[*_]{0,2}"
     r"(?P<word>abstract|a b s t r a c t)\b[*_]{0,2}(?P<rest>.*)",
     re.IGNORECASE,
 )
@@ -90,25 +90,29 @@ def _extract_abstract(text: str) -> str:
         before, previous = previous, line
         match = _LABEL.match(line)
         if not match:
-            # "Paper abstract:" at the end of a line
-            if line.lower().endswith(" abstract:") and line.lower().split()[-2] not in _NOT_THE_ABSTRACT:
+            # "Paper abstract:" on its own line, not the end of a sentence
+            words = line.split()
+            if (len(words) in (2, 3) and words[-1].lower() == "abstract:" and line[0].isupper()
+                    and words[-2].lower() not in _NOT_THE_ABSTRACT):
                 found = _paragraph(lines[i + 1:i + 1000])
                 if found:
                     return found
             continue
         rest = match.group("rest").strip()
         level = len((match.group("mark") or "").strip())
-        if match.group("word").startswith("abs") and not (level or match.group("number") or rest.startswith(":")):
+        if match.group("word").startswith("abs") and not (level or match.group("number")):
             continue  # lowercase "abstract" is a word in a sentence
-        if before.lower().split()[-1:] and before.lower().split()[-1] in _NOT_THE_ABSTRACT:
-            continue
-        if rest and re.fullmatch(r"[. \t]*[0-9ivxlcIVXLC]*", rest):
-            continue  # table of contents: dots and a page number
-        if not rest or rest[0] in ":.\u2013\u2014-":
-            found = _paragraph([rest.lstrip(" \t*_:.\u2013\u2014-")] + lines[i + 1:i + 1000], level)
+        if len(before.split()) <= 2 and before.lower().endswith(_NOT_THE_ABSTRACT) and not _HEADING.match(before):
+            continue  # "Graphical" on one line, "Abstract" on the next
+        if re.match(r"\.[ \t]*\.|[0-9ivxlcIVXLC]+$", rest):
+            continue  # table of contents: dots or only a page number
+        # A dot or hyphen needs a space after it: "Abstract-State Machines" is not a label
+        if not rest or re.match(r"[:\u2013\u2014]|[.-][*_]{0,2}(?:[ \t]|$)", rest):
+            rest = re.sub(r"^[:.\u2013\u2014-][*_]{0,2}[ \t]*", "", rest)
+            found = _paragraph([rest] + lines[i + 1:i + 1000], level)
             if found:
                 return found
-        elif not unmarked and not level and re.match(r"[A-Z]\S*[ \t]+[a-z]", rest):
+        elif not unmarked and not level and re.match(r"[A-Z]\S*[ \t]+[a-z]\S*[ \t]+[a-z]", rest):
             found = _paragraph([rest] + lines[i + 1:i + 1000])
             if len(found) >= _MIN_UNMARKED:
                 unmarked = found
