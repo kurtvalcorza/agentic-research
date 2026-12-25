@@ -44,11 +44,16 @@ def _extract_title(text: str, fallback: str) -> str:
 
 _LABEL = re.compile(
     r"(?P<mark>#{1,6}[ \t]+)?[*_]{0,2}(?P<number>(?-i:[0-9]{1,2}|[IVX]{1,4})[.)][ \t]*)?[*_]{0,2}"
-    r"(?P<word>abstract|a b s t r a c t)\b[*_]{0,2}(?P<rest>.*)",
+    r"(?P<word>abstract|a b s t r a c t)(?![^\W_])[*_]{0,2}(?P<rest>.*)",
     re.IGNORECASE,
 )
 _HEADING = re.compile(r"(#{1,6})[ \t]+\S")
+_PAGE = re.compile(
+    r"(?:pp?\.?[ \t]*)?(?:[a-z]?[0-9]+(?:[ \t]*[-\u2013][ \t]*[a-z]?[0-9]+)?|[ivxlc]+(?:[-\u2013][ivxlc]+)?)\.?",
+    re.IGNORECASE,
+)
 _NOT_THE_ABSTRACT = ("graphical", "visual", "video")
+_QUALIFIED = re.compile(r"(?:paper|article|extended|structured|english|author'?s?'?) abstract:", re.IGNORECASE)
 _MIN_UNMARKED = 100  # shorter text after "Abstract Xyz" is more likely a title
 
 
@@ -90,10 +95,7 @@ def _extract_abstract(text: str) -> str:
         before, previous = previous, line
         match = _LABEL.match(line)
         if not match:
-            # "Paper abstract:" on its own line, not the end of a sentence
-            words = line.split()
-            if (len(words) in (2, 3) and words[-1].lower() == "abstract:" and line[0].isupper()
-                    and words[-2].lower() not in _NOT_THE_ABSTRACT):
+            if _QUALIFIED.fullmatch(line):
                 found = _paragraph(lines[i + 1:i + 1000])
                 if found:
                     return found
@@ -104,12 +106,15 @@ def _extract_abstract(text: str) -> str:
             continue  # lowercase "abstract" is a word in a sentence
         if len(before.split()) <= 2 and before.lower().endswith(_NOT_THE_ABSTRACT) and not _HEADING.match(before):
             continue  # "Graphical" on one line, "Abstract" on the next
-        if re.match(r"\.[ \t]*\.|[0-9ivxlcIVXLC]+$", rest):
+        if re.match(r"\.[ \t]*\.", rest) or _PAGE.fullmatch(rest.lstrip(" \t:.\u2013\u2014-")):
             continue  # table of contents: dots or only a page number
         # A dot or hyphen needs a space after it: "Abstract-State Machines" is not a label
         if not rest or re.match(r"[:\u2013\u2014]|[.-][*_]{0,2}(?:[ \t]|$)", rest):
-            rest = re.sub(r"^[:.\u2013\u2014-][*_]{0,2}[ \t]*", "", rest)
-            found = _paragraph([rest] + lines[i + 1:i + 1000], level)
+            rest = re.sub(r"^[:.\u2013\u2014-](?:[*_]{1,2}(?=[ \t]|$))?[ \t]*", "", rest)
+            below = lines[i + 1:i + 1000]
+            if below and re.fullmatch(r"={3,}|-{3,}", below[0].strip()):
+                below = below[1:]  # heading underline
+            found = _paragraph([rest] + below, level)
             if found:
                 return found
         elif not unmarked and not level and re.match(r"[A-Z]\S*[ \t]+[a-z]\S*[ \t]+[a-z]", rest):

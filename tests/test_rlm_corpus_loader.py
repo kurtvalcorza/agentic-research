@@ -35,6 +35,9 @@ class AbstractTests(unittest.TestCase):
             "Abstract\u00a0\nWe show it.\n\nx",
             "**Abstract:** We show it.\n\nx",
             "## abstract\nWe show it.\n\nx",
+            "__Abstract__\nWe show it.\n\nx",
+            "Abstract\n========\n\nWe show it.\n\nx",
+            "Abstract\n--------\nWe show it.\n\nx",
         ):
             with self.subTest(text=text):
                 self.check(text, "We show it.")
@@ -62,13 +65,18 @@ class AbstractTests(unittest.TestCase):
         self.check("Graphical Abstract\nFigure\n\nAbstract\nWe show it.", "We show it.")
         self.check("# Abstract-State Machines for Design\n\nBody\n\n## Abstract\n\nWe show it.", "We show it.")
         self.check("# Generative Models for Video\n\nAbstract\n\nWe show it.", "We show it.")
-        for page in ("1-3", "p. 3", "S1", "3."):
-            with self.subTest(page=page):
-                self.check(f"Abstract .......... {page}\n1. Introduction .... 4\n\nAbstract\nWe show it.", "We show it.")
+
+    def test_contents_line_is_skipped(self):
+        for lead in (" .......... ", " . . . . ", ". ", " . ", ": ", " - ", " \u2013 ", " "):
+            for page in ("3", "3.", "1-3", "1\u20133", "p. 3", "pp. 1-3", "S1", "iv", "iv-vi"):
+                with self.subTest(lead=lead, page=page):
+                    self.check(f"Abstract{lead}{page}\n1. Introduction. 4\n\nAbstract\nWe show it.", "We show it.")
 
     def test_keeps_the_first_characters(self):
         self.check("Abstract: -10 degrees is the threshold.\n\nx", "-10 degrees is the threshold.")
         self.check("Abstract: *In vitro* assays show it.\n\nx", "*In vitro* assays show it.")
+        self.check("Abstract\u2014*In vitro* assays show it.\n\nx", "*In vitro* assays show it.")
+        self.check("Abstract: 3 of 4 models fail.\n\nx", "3 of 4 models fail.")
 
     def test_not_an_abstract(self):
         self.check("Abstract art is popular.\n\nx", "")
@@ -81,6 +89,7 @@ class AbstractTests(unittest.TestCase):
         self.check("It moves from concrete to\nabstract. We test it.\n\nx", "")
         self.check("We give an\nabstract\nmodel.\n\nx", "")
         self.check("Abstract-based reasoning fails.\n\nx", "")
+        self.check("This is abstract:\nlet G be a graph.\n\nx", "")
         self.check("The formulation is deliberately abstract:\nlet G be a graph.\n\nx", "")
         self.check("The distinction is not merely\nabstract: it affects speed.\n\nx", "")
         self.check("We consider (i) concrete and\nii. abstract\nmodels.\n\nx", "")
